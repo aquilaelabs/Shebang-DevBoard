@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Tapping one word after another to redo it no longer misses the second tap, and the strip shows the tapped word sooner in busy apps. (56ca683)
+
 ## 0.6.4: 2026-10-16
 
 ### Changed
