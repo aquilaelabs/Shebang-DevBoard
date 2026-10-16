@@ -722,7 +722,10 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
             return
         }
         if (k.shiftState == ShiftState.LOCKED) return
-        val caps = ic?.getCursorCapsMode(field.inputType) ?: 0
+        // Inside a word the user pointed at, the field would answer that no capital is due (unless it wants
+        // every letter in capitals); asking would wait on the word's underline, with the strip not yet drawn.
+        val allCaps = field.inputType and android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS != 0
+        val caps = if (text.cursorInTarget && !allCaps) 0 else ic?.getCursorCapsMode(field.inputType) ?: 0
         // "Hello." with its space still owed is a sentence's end too, though the field sees no space yet.
         val capsField = field.inputType and (android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS) != 0
         if (caps != 0 || (capsField && text.sentenceStartOwed)) {

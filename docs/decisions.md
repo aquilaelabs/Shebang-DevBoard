@@ -890,12 +890,12 @@ Ambiguities were resolved with the simplest sensible option; each is recorded he
 - **Saved addresses as cards, only once typed** (owner's ask, 6 Oct). Remembered addresses showed on the
   strip as soon as an email field opened, covering a password manager's card. They are now cards in the
   chip row (the paste chip's style, full text size, scrolling when they do not fit), offered only once
-  something is typed, every matching address at once (sean.bowman@gmail.com and sean.bowman@live.com both
-  for "sean."), and held back while what is typed could still begin a dictionary word, so "sean" gets word
-  suggestions and "sean." the cards. The chip row now decides a swipe-away when the finger comes down: a
+  something is typed, every matching address at once (first.last@example.com and first.last@work.example.com both
+  for "first."), and held back while what is typed could still begin a dictionary word, so "sue" gets word
+  suggestions and "first." the cards. The chip row now decides a swipe-away when the finger comes down: a
   swipe that scrolls the row to its end stops there, and a new one from the end carries the chips off
   (for the password manager's chips too). Swiped-away cards stay away until the next address in the field.
-  Seen on the API 36 emulator: no card on opening, words for "sea", both cards for "sean.", scroll then
+  Seen on the API 36 emulator: no card on opening, words for "sea", both cards for "first.", scroll then
   dismiss, and a tapped card filling in its address.
 - **Spaces after punctuation** (owner's asks, 7 Oct). Commas, ! ? ; and : typed straight onto a word owe the
   space after them: it goes in front of the next letter (a glide adds its own), and a space typed instead is

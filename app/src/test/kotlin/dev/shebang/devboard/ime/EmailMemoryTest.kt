@@ -17,8 +17,8 @@ class EmailMemoryTest {
 
     @Test
     fun onlyAddressesAreRecorded() {
-        memory.record("sean@example.com, not an address; ana@mail.example.org bob@nodot")
-        assertEquals(listOf("ana@mail.example.org", "sean@example.com"), memory.list().map { it.address }.sorted())
+        memory.record("sue@example.com, not an address; ana@mail.example.org bob@nodot")
+        assertEquals(listOf("ana@mail.example.org", "sue@example.com"), memory.list().map { it.address }.sorted())
         assertTrue(EmailMemory.isAddress("first.last+tag@sub.example.co"))
         assertFalse(EmailMemory.isAddress("bob@example"))
         assertFalse(EmailMemory.isAddress("@example.com"))
@@ -27,22 +27,22 @@ class EmailMemoryTest {
     @Test
     fun matchesBeginWithWhatIsTypedMostUsedFirst() {
         memory.record("sam@example.com")
-        memory.record("sean@example.com")
-        memory.record("Sean@Example.com")
-        assertEquals(listOf("Sean@Example.com", "sam@example.com"), memory.matching("s"))
-        assertEquals(listOf("Sean@Example.com"), memory.matching("SE"))
+        memory.record("sue@example.com")
+        memory.record("Sue@Example.com")
+        assertEquals(listOf("Sue@Example.com", "sam@example.com"), memory.matching("s"))
+        assertEquals(listOf("Sue@Example.com"), memory.matching("SE"))
         // Typed in full, it is not offered again.
-        assertEquals(emptyList<String>(), memory.matching("sean@example.com"))
-        assertEquals(listOf("Sean@Example.com", "sam@example.com"), memory.matching(""))
+        assertEquals(emptyList<String>(), memory.matching("sue@example.com"))
+        assertEquals(listOf("Sue@Example.com", "sam@example.com"), memory.matching(""))
     }
 
     @Test
     fun theSameNameAtTwoProvidersShowsBothUntilTheProviderIsTyped() {
-        memory.record("sean@gmail.com")
-        memory.record("sean@live.com")
-        assertEquals(setOf("sean@gmail.com", "sean@live.com"), memory.matching("sean").toSet())
-        assertEquals(setOf("sean@gmail.com", "sean@live.com"), memory.matching("sean@").toSet())
-        assertEquals(listOf("sean@live.com"), memory.matching("sean@l"))
+        memory.record("sue@example.net")
+        memory.record("sue@work.example.com")
+        assertEquals(setOf("sue@example.net", "sue@work.example.com"), memory.matching("sue").toSet())
+        assertEquals(setOf("sue@example.net", "sue@work.example.com"), memory.matching("sue@").toSet())
+        assertEquals(listOf("sue@work.example.com"), memory.matching("sue@w"))
     }
 
     @Test
@@ -57,8 +57,8 @@ class EmailMemoryTest {
     @Test
     fun keptAcrossInstances() {
         val dir = Files.createTempDirectory("emails").toFile()
-        EmailMemory(java.io.File(dir, EmailMemory.FILE)).record("sean@example.com")
-        assertEquals(listOf("sean@example.com"), EmailMemory(java.io.File(dir, EmailMemory.FILE)).matching("se"))
+        EmailMemory(java.io.File(dir, EmailMemory.FILE)).record("sue@example.com")
+        assertEquals(listOf("sue@example.com"), EmailMemory(java.io.File(dir, EmailMemory.FILE)).matching("se"))
         dir.deleteRecursively()
     }
 
@@ -102,50 +102,50 @@ class EmailMemoryTest {
 
     @Test
     fun anEmailFieldOffersTheAddressBeingTypedAsACard() {
-        memory.record("sean@example.com")
+        memory.record("sue@example.com")
         val c = controller(emailField)
         // Nothing offered when the field opens: its row is the password manager's.
         c.refreshEmails(edited = false)
         assertEquals(emptyList<String>(), cards)
         type(c, "se")
-        assertEquals(listOf("sean@example.com"), cards)
+        assertEquals(listOf("sue@example.com"), cards)
         // Cards, not words on the strip.
-        assertFalse("sean@example.com" in shown)
-        c.pickEmail("sean@example.com")
-        assertEquals("sean@example.com", ic.toString())
+        assertFalse("sue@example.com" in shown)
+        c.pickEmail("sue@example.com")
+        assertEquals("sue@example.com", ic.toString())
         assertEquals(emptyList<String>(), cards)
     }
 
     @Test
     fun everyAddressThatBeginsTheSameIsOffered() {
-        memory.record("sean.bowman@gmail.com")
-        memory.record("sean.bowman@live.com")
+        memory.record("first.last@example.com")
+        memory.record("first.last@work.example.com")
         memory.record("someone@else.org")
         val c = controller(emailField)
-        type(c, "sean.b")
-        assertEquals(setOf("sean.bowman@gmail.com", "sean.bowman@live.com"), cards.toSet())
+        type(c, "first.l")
+        assertEquals(setOf("first.last@example.com", "first.last@work.example.com"), cards.toSet())
         type(c, "owman@l")
-        assertEquals(listOf("sean.bowman@live.com"), cards)
+        assertEquals(listOf("first.last@work.example.com"), cards)
     }
 
     @Test
     fun noCardsWhileWhatIsTypedCouldStillBeAWord() {
-        memory.record("sean.bowman@gmail.com")
+        memory.record("first.last@example.com")
         val c = controller(emailField)
         c.predictionModel = dev.shebang.devboard.dict.NgramModelTest.dictionary to dev.shebang.devboard.dict.NgramModelTest.lm
         type(c, "sea")
         assertEquals(emptyList<String>(), cards)
         type(c, "n.")
-        assertEquals(listOf("sean.bowman@gmail.com"), cards)
+        assertEquals(listOf("first.last@example.com"), cards)
     }
 
     @Test
     fun swipedAwayCardsStayAwayUntilTheNextAddress() {
-        memory.record("sean.bowman@gmail.com")
+        memory.record("first.last@example.com")
         memory.record("ana@example.org")
         val c = controller(emailField)
-        type(c, "sean.")
-        assertEquals(listOf("sean.bowman@gmail.com"), cards)
+        type(c, "first.")
+        assertEquals(listOf("first.last@example.com"), cards)
         c.dismissEmails()
         type(c, "b")
         assertEquals(emptyList<String>(), cards)
@@ -166,7 +166,7 @@ class EmailMemoryTest {
 
     @Test
     fun otherFieldsNeitherOfferNorRemember() {
-        memory.record("sean@example.com")
+        memory.record("sue@example.com")
         val c = controller(InputType.TYPE_CLASS_TEXT)
         type(c, "se")
         assertEquals(emptyList<String>(), cards)

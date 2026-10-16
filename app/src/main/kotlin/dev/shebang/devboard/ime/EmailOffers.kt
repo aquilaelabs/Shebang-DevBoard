@@ -43,7 +43,7 @@ internal class EmailOffers(private val background: Executor) {
     /**
      * The remembered addresses that begin with what is being typed, now the [offer]: every one of them (they
      * scroll when they do not fit), and only once something is typed, so a field that just opened leaves its row
-     * to the password manager. While what is typed could still be a word of [words] ("sean" of "seance"), the
+     * to the password manager. While what is typed could still be a word of [words] ("sue" of "seance"), the
      * strip's word suggestions keep it and nothing is offered. Null where none are offered at all: no memory,
      * not an email field, no connection, a field that does not compose, or a selection. With [edited] (not when
      * the field starts), what the field holds is kept for [remember]: only what the user typed there is

@@ -257,8 +257,8 @@ class PickThenPunctuationTest {
         assertEquals("a,b", ic.toString())
         controller.codeMode = false
         reset(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
-        type("sean.bowman ")
-        assertEquals("sean.bowman", ic.toString().trimEnd())
+        type("first.last ")
+        assertEquals("first.last", ic.toString().trimEnd())
     }
 
     @Test

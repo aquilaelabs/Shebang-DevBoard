@@ -211,6 +211,48 @@ class GlideCommitTest {
     }
 
     @Test
+    fun aQuickSecondTapMovesTheTargetToTheWordTapped() {
+        glide("hello")
+        glide("world")
+        glide("again")
+        userMovesCursor(2)
+        assertEquals("hello", controller.targetText)
+        // Underlining "hello" left the cursor where it was; a tap a moment later is still the user's.
+        now += 100
+        ic.setSelection(8, 8)
+        controller.onSelectionChanged(2, 2, 8, 8, 0, 5)
+        assertEquals("world", controller.targetText)
+        assertEquals(TextInputController.arrangeBestMiddle(listOf("world")), strip)
+        assertEquals(6 to 11, ic.composingStart to ic.composingEnd)
+        // And one more, between two words: nothing is targeted and the underline goes.
+        now += 100
+        ic.setSelection(5, 5)
+        controller.onSelectionChanged(8, 8, 5, 5, 6, 11)
+        assertNull(controller.targetText)
+        assertEquals(-1, ic.composingStart)
+    }
+
+    @Test
+    fun aTappedWordIsReadBeforeItIsUnderlined() {
+        glide("hello")
+        glide("world")
+        glide("again")
+        userMovesCursor(2)
+        ic.calls.clear()
+        userMovesCursor(8)
+        assertEquals("world", controller.targetText)
+        // A busy app answers questions only after it has drawn the underline: nothing is asked after it, and
+        // the old word's underline is not removed first (another change for the app to draw).
+        assertEquals("setComposingRegion", ic.calls.last())
+        assertEquals(1, ic.calls.count { it != "read" })
+        // Nor do the letter prior and the caps mode ask, inside the word.
+        ic.calls.clear()
+        controller.refreshLetterPrior()
+        assertTrue(controller.cursorInTarget)
+        assertEquals(emptyList<String>(), ic.calls)
+    }
+
+    @Test
     fun aStaleTargetNeverCatchesAGlideAfterAQuickTapElsewhere() {
         glide("hello")
         glide("world")

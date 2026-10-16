@@ -46,9 +46,9 @@ class StoreRecoveryTest {
         assertFalse(File(dir, "glide_adaptation.json.unreadable").exists())
 
         val e = EmailMemory(damaged("emails.json"))
-        e.record("sean@example.com")
+        e.record("sue@example.com")
         assertTrue(File(dir, "emails.json.unreadable").exists())
-        assertEquals(listOf("sean@example.com"), EmailMemory(File(dir, "emails.json")).matching("se"))
+        assertEquals(listOf("sue@example.com"), EmailMemory(File(dir, "emails.json")).matching("se"))
         e.clear()
         assertFalse(File(dir, "emails.json.unreadable").exists())
 

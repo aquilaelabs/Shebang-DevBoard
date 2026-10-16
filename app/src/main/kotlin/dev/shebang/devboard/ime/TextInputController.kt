@@ -184,6 +184,9 @@ class TextInputController(
         val plainText = !codeMode && field.allowsComposing && field.variant == FieldVariant.PLAIN
         ui.setSpaceFromLetters(plainText)
         if (!plainText) return
+        // Inside a word the user pointed at there is no opinion (below), and asking the field would wait on its
+        // underline.
+        if (cursorInTarget) return
         val (dictionary, lm) = predictionModel ?: return
         val ic = connection() ?: return
         if (!ic.getSelectedText(0).isNullOrEmpty()) return
@@ -473,7 +476,6 @@ class TextInputController(
             clearCandidates()
         }
         // The last glide is not settled yet: the user may be pointing at it to redo it.
-        dropTarget()
         findTarget(newSelStart, newSelEnd)
     }
 
@@ -485,31 +487,52 @@ class TextInputController(
 
     // ---- The targeted word ---------------------------------------------------------------------------
 
+    /**
+     * The cursor moved to [selStart]..[selEnd]: the word there, if any, becomes the target in the old one's
+     * place, or the old one is dropped. Everything is read from the field before anything is written to it: a
+     * busy app takes a while over the underline, and a question asked after it waits until it is done, with
+     * the strip still showing the old word.
+     */
     private fun findTarget(selStart: Int, selEnd: Int) {
-        if (!field.allowsComposing || field.exact || isComposing) return
-        val ic = connection() ?: return
+        val ic = connection()
+        if (!field.allowsComposing || field.exact || isComposing || ic == null) {
+            dropTarget()
+            return
+        }
         if (selEnd > selStart) {
+            dropTarget()
             val sel = ic.getSelectedText(0)?.toString() ?: return
             if (sel.isEmpty() || !sel.all { isLetterInWord(it) } || !sel.first().isLetter()) return
             targets.set(TargetedWord.Target(sel, selStart, 0, 0, selection = true, glided = recentMatch(sel), underlined = false))
             return
         }
-        val before = ic.getTextBeforeCursor(MAX_WORD, 0) ?: return
+        // The word's letters, and the text before it for whether it starts a sentence.
+        val before = ic.getTextBeforeCursor(MAX_WORD + TargetedWord.CONTEXT_CHARS, 0) ?: ""
         val after = ic.getTextAfterCursor(MAX_WORD, 0) ?: ""
         var b = 0
-        while (b < before.length && isLetterInWord(before[before.length - 1 - b])) b++
+        while (b < MAX_WORD && b < before.length && isLetterInWord(before[before.length - 1 - b])) b++
         var a = 0
         while (a < after.length && isLetterInWord(after[a])) a++
         // Only a cursor inside a word targets it: at a word's edge (where a tap between words lands) the user
         // may be adding a word, so nothing is targeted. Nor is a word the app completed after the last glide
         // ([appCompletedAfterGlide]): the next glide adds a word instead of replacing it.
-        if (b == 0 || a == 0 || appCompletedAfterGlide(ic)) return
-        val text = before.substring(before.length - b) + after.substring(0, a)
-        if (!text.first().isLetter()) return
-        val underlined = selStart >= 0 && ic.setComposingRegion(selStart - b, selStart + a)
-        if (underlined) ownEdit()
-        targets.set(TargetedWord.Target(text, selStart, b, a, selection = false, glided = recentMatch(text), underlined = underlined))
+        val text = if (b == 0 || a == 0 || appCompletedAfterGlide(ic)) "" else before.substring(before.length - b) + after.substring(0, a)
+        if (text.isEmpty() || !text.first().isLetter()) {
+            dropTarget()
+            return
+        }
+        val old = targets.current
+        val t = TargetedWord.Target(text, selStart, b, a, selection = false, glided = recentMatch(text), underlined = false)
+        val wordStart = before.length - b
+        targets.set(t, before.subSequence(maxOf(0, wordStart - TargetedWord.CONTEXT_CHARS), wordStart))
+        // The underline moves to the new word in one change; it leaves the cursor where it is, so the field's
+        // report of it is not taken for the keyboard's own edit, and a quick tap after it still counts.
+        t.underlined = selStart >= 0 && ic.setComposingRegion(selStart - b, selStart + a)
+        if (!t.underlined && old?.underlined == true) ic.finishComposingText()
     }
+
+    /** Whether the cursor stands inside a word the user pointed at (not a selection, nor a word being typed). */
+    val cursorInTarget: Boolean get() = !isComposing && targets.current?.let { !it.selection && it.before > 0 && it.after > 0 } == true
 
     private fun isLetterInWord(c: Char) = c.isLetter() || c == '\'' || c == '’'
 
