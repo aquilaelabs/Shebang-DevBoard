@@ -58,6 +58,8 @@ class TextInputController(
         fun setPredicting() = setComposing(true)
         /** A letter was typed into a word: a chip offering to paste is no longer wanted. */
         fun wordStarted() = Unit
+        /** A bracket or quote pair was put down with the cursor between: a paste is likely there. */
+        fun pairOpened() = Unit
         /**
          * Space will autocorrect [typed] to [fix]: the strip offers [typed] with a check mark to keep it, the
          * correction marked as the one that will go in, and [other].
@@ -795,6 +797,7 @@ class TextInputController(
         ic.commitText(c.toString(), 1)
         ic.commitText(closing.toString(), 0)
         ic.endBatchEdit()
+        ui.pairOpened()
         return true
     }
 

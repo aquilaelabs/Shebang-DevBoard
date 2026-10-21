@@ -597,10 +597,13 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         }
     }
 
-    /** Offers a chip for pasting text copied in the last few minutes (not in terminals). */
-    private fun updateClipChip() {
+    /**
+     * Offers a chip for pasting text copied in the last few minutes (not in terminals); [inPair] when a bracket
+     * or quote pair was just put down, which offers a clip that typing set aside again.
+     */
+    private fun updateClipChip(inPair: Boolean = false) {
         val s = strip ?: return
-        val offer = if (field.isTerminal) null else clipChip.offer(masked = field.isPassword)
+        val offer = if (field.isTerminal) null else clipChip.offer(masked = field.isPassword, inPair = inPair)
         clipOffer = offer
         if (offer == null) {
             s.setClip(null)
@@ -1304,6 +1307,11 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
 
     override fun wordStarted() = retireClipOffer()
 
+    // A pair's insides are where a paste goes: the chip comes back for a clip typing put away.
+    override fun pairOpened() {
+        if (clipOffer == null) updateClipChip(inPair = true)
+    }
+
     override fun showEmails(addresses: List<String>) {
         val s = strip ?: return
         val t = theme
@@ -1344,10 +1352,13 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         }
     }
 
-    /** Typing or gliding a word: the paste chip has had its chance and does not come back for this clip. */
+    /**
+     * Typing or gliding a word: the paste chip has had its chance and goes, coming back for this clip only
+     * inside a bracket or quote pair put down ([pairOpened]).
+     */
     private fun retireClipOffer() {
         val offer = clipOffer ?: return
-        clipChip.markHandled(offer.stamp)
+        clipChip.setAside(offer.stamp)
         clipOffer = null
         strip?.setClip(null)
     }

@@ -10,11 +10,16 @@ import java.util.concurrent.Executor
 /** Code mode's bracket and quote pairs. */
 class CodePairingTest {
     private val ic = FakeInputConnection()
+    /** Pairs put down, as the service hears of them (it offers the paste chip again there). */
+    private var pairsOpened = 0
     private val controller = TextInputController(
         { ic },
         object : TextInputController.Ui {
             override fun showCandidates(words: List<String>) = Unit
             override fun setComposing(composing: Boolean) = Unit
+            override fun pairOpened() {
+                pairsOpened++
+            }
         },
         Executor { it.run() },
         Handler(Looper.getMainLooper()),
@@ -39,6 +44,20 @@ class CodePairingTest {
         assertEquals("f(x|)", field())
         type(")")
         assertEquals("f(x)|", field())
+    }
+
+    @Test
+    fun aPairPutDownIsAPlaceToPaste() {
+        type("echo ")
+        assertEquals(0, pairsOpened)
+        type("(")
+        assertEquals(1, pairsOpened)
+        // Stepping over the closing one, or a quote that closes, puts down no pair.
+        type(")")
+        type(" \"")
+        assertEquals(2, pairsOpened)
+        type("a\"")
+        assertEquals(2, pairsOpened)
     }
 
     @Test
