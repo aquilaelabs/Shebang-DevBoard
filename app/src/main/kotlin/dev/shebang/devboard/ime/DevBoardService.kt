@@ -92,6 +92,8 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
     private var spaceCheckPending = false
     private lateinit var text: TextInputController
     private val main = Handler(Looper.getMainLooper())
+    /** Reads repeated within one event come from here (B29). */
+    private val reads = ReadCache { main.postAtFrontOfQueue(it) }
     private val background = Executors.newSingleThreadExecutor { r -> Thread(r, "devboard-bg").apply { isDaemon = true } }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var settingsJob: Job? = null
@@ -198,7 +200,7 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         feedback = Feedback(this)
         spaceHabit = SpaceHabit.get(filesDir)
         glideOutcomes = GlideOutcomes.get(filesDir)
-        text = TextInputController({ currentInputConnection }, this, background, main, this)
+        text = TextInputController({ reads.wrap(currentInputConnection) }, this, background, main, this)
         // Identifiers from the text are scored against a glide on the current key layout.
         text.identifierScorer = { stroke, letters -> geometry?.let { PathMatch.cost(glideModelFor(it), stroke, letters) } }
         // Names the user kept joined at a full stop ("n.m") stay joined.
@@ -509,6 +511,7 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        reads.forget()
         if (!restarting) closePanels()
         val wasTerminal = field.isTerminal
         field = FieldInfo.from(info)
@@ -646,6 +649,8 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        // The field moved the cursor or changed its text: nothing read before holds.
+        reads.forget()
         text.onSelectionChanged(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         text.refreshLetterPrior()
         // Mid-word the caps mode cannot change; asking the editor (an IPC) is only worth it at a boundary.
@@ -713,7 +718,7 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         return true
     }
 
-    private val ic: InputConnection? get() = currentInputConnection
+    private val ic: InputConnection? get() = reads.wrap(currentInputConnection)
 
     private fun updateAutoCaps() {
         val k = keyboard ?: return
