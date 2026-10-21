@@ -172,7 +172,17 @@ class TextInputController(
         }
     }
 
-    private var priorGeneration = 0
+    /** Read in the background too: a job for odds already replaced is dropped before it starts. */
+    @Volatile private var priorGeneration = 0
+
+    /** What the last odds were asked for: the same question again (the field reporting the edit) is not re-asked. */
+    private data class PriorAsked(val dictionary: Dictionary, val lm: NgramModel, val suggester: Suggester?, val prefix: String, val context2: Int, val context1: Int)
+    private var priorAsked: PriorAsked? = null
+    /** The answer to [priorAsked], once it has come. */
+    private var priorAnswer: FloatArray? = null
+
+    /** The dictionary's unigram weights summed by first letter, for odds at a word's start ([LetterPrior.first]); per model. */
+    private var startLetters: Pair<NgramModel, DoubleArray>? = null
 
     /**
      * Works out, in the background, how likely each letter is next given the word typed so far and the words
@@ -181,32 +191,62 @@ class TextInputController(
      * email, URL, number or terminal fields.
      */
     fun refreshLetterPrior() {
-        val gen = ++priorGeneration
-        ui.setLetterPrior(null)
         val plainText = !codeMode && field.allowsComposing && field.variant == FieldVariant.PLAIN
         ui.setSpaceFromLetters(plainText)
-        if (!plainText) return
+        val asked = if (plainText) priorQuestion() else null
+        if (asked != null && asked == priorAsked) {
+            // Asked already: its odds stand (handed over again, in case the keyboard was rebuilt), or are on their way.
+            priorAnswer?.let { ui.setLetterPrior(it) }
+            return
+        }
+        val gen = ++priorGeneration
+        priorAsked = asked
+        priorAnswer = null
+        ui.setLetterPrior(null)
+        if (asked == null) return
+        val (dictionary, lm, users, prefix, context2, context1) = asked
+        background.execute {
+            if (gen != priorGeneration) return@execute
+            val weight = { i: Int ->
+                kotlin.math.exp(-(Suggester.CONTEXT_WEIGHT * lm.cost3(i, context2, context1) + (1 - Suggester.CONTEXT_WEIGHT) * lm.unigramCost(i)).toDouble())
+            }
+            val letters = LetterPrior(dictionary, weight)
+            val prior = if (prefix.isEmpty()) {
+                // At a word's start every word is a candidate: only those seen after the words before are weighed
+                // one by one, the rest by their sums.
+                val uni = { i: Int -> kotlin.math.exp(-lm.unigramCost(i).toDouble()) }
+                val base = startLetters?.takeIf { it.first === lm }?.second ?: LetterPrior.letterSums(dictionary, uni).also { startLetters = lm to it }
+                val unseen = kotlin.math.exp(-(Suggester.CONTEXT_WEIGHT * lm.unseenCost(context2, context1)).toDouble())
+                letters.first(base, uni, unseen, lm.followers(context2, context1))
+            } else {
+                letters.next(prefix)
+            }
+            postToMain {
+                if (gen == priorGeneration && users === suggester) {
+                    priorAnswer = prior
+                    ui.setLetterPrior(prior)
+                }
+            }
+        }
+    }
+
+    /** What to ask [LetterPrior] here, or null for no opinion. */
+    private fun priorQuestion(): PriorAsked? {
         // Inside a word the user pointed at there is no opinion (below), and asking the field would wait on its
         // underline.
-        if (cursorInTarget) return
-        val (dictionary, lm) = predictionModel ?: return
-        val ic = connection() ?: return
-        if (!ic.getSelectedText(0).isNullOrEmpty()) return
+        if (cursorInTarget) return null
+        val (dictionary, lm) = predictionModel ?: return null
+        val ic = connection() ?: return null
+        if (!ic.getSelectedText(0).isNullOrEmpty()) return null
         val prefix = if (isComposing) word.toString().lowercase() else ""
-        if (prefix.any { it !in 'a'..'z' }) return
+        if (prefix.any { it !in 'a'..'z' }) return null
         // Mid-word in text the keyboard is not composing (after a tap inside a word): no opinion.
         if (!isComposing) {
             val before = ic.getTextBeforeCursor(1, 0)
-            if (!before.isNullOrEmpty() && isLetterInWord(before[0])) return
+            if (!before.isNullOrEmpty() && isLetterInWord(before[0])) return null
         }
-        val context = currentContext(ic) ?: return
-        val users = suggester
-        background.execute {
-            val prior = LetterPrior(dictionary) { i ->
-                kotlin.math.exp(-(Suggester.CONTEXT_WEIGHT * lm.cost3(i, context.context2, context.context1) + (1 - Suggester.CONTEXT_WEIGHT) * lm.unigramCost(i)).toDouble())
-            }.next(prefix)
-            postToMain { if (gen == priorGeneration && users === suggester) ui.setLetterPrior(prior) }
-        }
+        val context = currentContext(ic) ?: return null
+        return PriorAsked(dictionary, lm, suggester, prefix, context.context2, context.context1)
     }
 
     /**
@@ -306,7 +346,8 @@ class TextInputController(
     private var reopened: String? = null
     private var reopenedGlide: GlidedWord? = null
     private val reopenedUnchanged: Boolean get() = reopened != null && word.toString() == reopened
-    private var suggestGeneration = 0
+    /** Read in the background too: a job for suggestions already replaced is dropped before it starts. */
+    @Volatile private var suggestGeneration = 0
     private var lastSpaceTime = 0L
     private var lastActionWasSpace = false
     /**
@@ -1560,6 +1601,8 @@ class TextInputController(
             (ic == null || (!gluedToPrevious(ic, typed) && !capitalisedOnPurpose(ic, typed))) &&
             (ic == null || !appearsInText(ic, typed))
         background.execute {
+            // Typed past already (a quick typist outruns the search): only the newest word's is worth working out.
+            if (gen != suggestGeneration) return@execute
             val result = s.suggest(typed, Suggester.AUTOCORRECT_CANDIDATES, taps, context)
             val fix = if (correctable) s.autocorrectFrom(typed, result, taps, context)?.takeIf { it != typed && keepsPunctuation(typed, it) } else null
             postToMain {
