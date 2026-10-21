@@ -1,5 +1,6 @@
 package dev.shebang.devboard.ime
 
+import dev.shebang.devboard.dict.BlockedWords
 import dev.shebang.devboard.dict.Dictionary
 import dev.shebang.devboard.dict.NgramData
 import dev.shebang.devboard.dict.NgramModel
@@ -46,19 +47,21 @@ object LanguageBuilder {
         removed: Set<String> = emptySet(),
         removedVersion: Int = 0,
         packsVersion: Int = 0,
+        blocked: BlockedWords = BlockedWords.NONE,
     ): LanguageBundle {
-        // Words the user removed from the built-in list go, and learned words do not bring them back (Android's
-        // personal dictionary still can: that one is the user's own list).
-        val base = base.withoutWords(removed)
+        // Words the user removed from the built-in list go, and so do blocked words; learned words do not bring
+        // them back (Android's personal dictionary still can: that one is the user's own list).
+        val base = base.withoutWords(removed, blocked)
         val removedLower = removed.mapTo(HashSet()) { it.lowercase() }
+        fun gone(lower: String) = lower in removedLower || blocked.isBlockedLower(lower)
         val extra = ArrayList<Pair<String, Int>>()
-        for (w in personal.words) if (w.known && base.indexOfLower(w.lower) < 0 && w.lower !in removedLower) extra.add(w.display to PERSONAL_TIER)
+        for (w in personal.words) if (w.known && base.indexOfLower(w.lower) < 0 && !gone(w.lower)) extra.add(w.display to PERSONAL_TIER)
         val systemWords = system.filter { PersonalWords.isLearnable(it.word) }
         for (s in systemWords) extra.add(s.word to PERSONAL_TIER)
         val dictionary = base.withExtraWords(extra)
 
         // System words count as a few uses, by their frequency; learned counts as they are.
-        val known = personal.words.filter { (it.known || base.indexOfLower(it.lower) >= 0) && it.lower !in removedLower }
+        val known = personal.words.filter { (it.known || base.indexOfLower(it.lower) >= 0) && !gone(it.lower) }
         val withSystem = if (systemWords.isEmpty()) known else known + systemWords.map {
             PersonalWord(it.word.lowercase(), it.word, 1 + it.frequency.coerceIn(0, 255) / 64, known = true, system = true)
         }

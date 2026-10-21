@@ -139,10 +139,10 @@ class Dictionary(
         return Dictionary(w as Array<String>, l as Array<String>, t, p)
     }
 
-    /** This dictionary without [remove] (exact spellings), in the same order. */
-    fun withoutWords(remove: Set<String>): Dictionary {
-        if (remove.isEmpty()) return this
-        val keep = (0 until size).filter { words[it] !in remove }
+    /** This dictionary without [remove] (exact spellings) and the [blocked] words, in the same order. */
+    fun withoutWords(remove: Set<String>, blocked: BlockedWords = BlockedWords.NONE): Dictionary {
+        if (remove.isEmpty() && blocked.isEmpty) return this
+        val keep = (0 until size).filter { words[it] !in remove && !blocked.isBlockedLower(lower[it]) }
         if (keep.size == size) return this
         return Dictionary(
             Array(keep.size) { words[keep[it]] }, Array(keep.size) { lower[keep[it]] }, IntArray(keep.size) { tiers[keep[it]] },

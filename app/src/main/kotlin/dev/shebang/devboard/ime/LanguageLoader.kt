@@ -3,6 +3,7 @@ package dev.shebang.devboard.ime
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import dev.shebang.devboard.dict.BlockedWords
 import dev.shebang.devboard.dict.Dictionary
 import dev.shebang.devboard.dict.NextWordModel
 import dev.shebang.devboard.dict.NgramData
@@ -30,6 +31,8 @@ class LanguageLoader(
     private val started = AtomicBoolean(false)
     /** Built-in words the user removed (Settings > Learning and privacy > Built-in dictionary). */
     val removedWords = dev.shebang.devboard.dict.RemovedWords.get(context.filesDir)
+    /** Slurs, never offered from any list ([BlockedWords]); read with the word list. */
+    private var blocked = BlockedWords.NONE
     /** Which word packs are on, and the lists the user imported (Settings > Dictionaries). */
     val packs = dev.shebang.devboard.dict.WordPackStore.get(context.filesDir)
     /** [packs]' version the current word list reflects. */
@@ -52,10 +55,12 @@ class LanguageLoader(
         if (!started.compareAndSet(false, true)) return
         executor.execute {
             val t0 = SystemClock.elapsedRealtime()
+            blocked = runCatching { context.assets.open(BlockedWords.ASSET).bufferedReader().useLines { BlockedWords.parse(it) } }
+                .onFailure { Log.w(TAG, "no blocked words", it) }.getOrDefault(BlockedWords.NONE)
             val dict = loadBase()
             base = dict
             val t1 = SystemClock.elapsedRealtime()
-            onDictionary(Suggester(dict.withoutWords(removedWords.snapshot())))
+            onDictionary(Suggester(dict.withoutWords(removedWords.snapshot(), blocked)))
             data = context.assets.open(dev.shebang.devboard.dict.NgramModel.ASSET).use { NgramData.load(it) }
             glideModel = runCatching { context.assets.open(GlideModel.ASSET).use { GlideModel.load(it) } }
                 .onFailure { Log.w(TAG, "no glide model", it) }.getOrNull()
@@ -100,7 +105,7 @@ class LanguageLoader(
         executor.execute {
             val t0 = SystemClock.elapsedRealtime()
             base = loadBase()
-            base?.let { onDictionary(Suggester(it.withoutWords(removedWords.snapshot()))) }
+            base?.let { onDictionary(Suggester(it.withoutWords(removedWords.snapshot(), blocked))) }
             buildNow("packs", t0)
         }
     }
@@ -123,7 +128,7 @@ class LanguageLoader(
         val snapshot = if (learnWords) personal.snapshot() else PersonalSnapshot.EMPTY
         val system = SystemUserDictionary.read(context)
         val removedVersion = removedWords.version
-        val bundle = LanguageBuilder.build(b, d, snapshot, system, vocab, counts, glideModel, nextWord, removedWords.snapshot(), removedVersion, packsVersion)
+        val bundle = LanguageBuilder.build(b, d, snapshot, system, vocab, counts, glideModel, nextWord, removedWords.snapshot(), removedVersion, packsVersion, blocked)
         Log.i(TAG, "$why: ${bundle.dictionary.size} words (${bundle.dictionary.size - b.size} personal or system, " +
             "${bundle.systemWords} from the system dictionary), trie ${bundle.glide.trie.nodeCount} nodes in " +
             "${SystemClock.elapsedRealtime() - t0} ms")

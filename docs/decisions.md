@@ -918,3 +918,11 @@ Ambiguities were resolved with the simplest sensible option; each is recorded he
   again (15 Oct, the owner's report: a Firefox form opened on symbols): browsers offer TYPE_NULL while the page
   has no focused input and restart as the form field once it has one, so keeping the mode across that restart
   carried the "terminal" code mode into an ordinary text field.
+- **Blocked words** (the owner's ask, 21 Oct: a slur was glided; "there should be no slurs in the dictionary"):
+  slurs are never offered, glided, predicted or corrected to. They are taken out of the shipped lists, and
+  build_wordlist.py leaves them out of any rebuild. The keyboard also drops them when it loads its words, so a
+  learned word or an imported list cannot bring one back. Only Android's personal dictionary, the user's own
+  list, still can, as with removed words. Typed letter by letter, one is left as typed. The list
+  (assets/dict/blocked.txt, kept with tools/blocked_words.py) holds hashes, so the source does not spell the
+  words out. It covers slurs, not profanity. Words that only share letters with one stay ("niggle",
+  "raccoon"). Changes to it are not mentioned in the changelog (the owner's ask).
