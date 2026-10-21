@@ -1,15 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.6.5: 2026-10-21
 
 ### Added
 
-- After backspace removes a glided word, the strip offers the other words that stroke could have been; tap one to put it in its place (e4865cc)
+- After backspace removes a glided word, the strip offers the other words that stroke could have been; tap one to put it in its place (0942ed7)
 
 ### Fixed
 
-- Tapping one word after another to redo it no longer misses the second tap, and the strip shows the tapped word sooner in busy apps. (56ca683)
-- The paste chip comes back when a bracket or quote pair is put down in code mode, even after typing, so a copied text can go straight inside (fa83cab)
+- Tapping one word after another to redo it no longer misses the second tap, and the strip shows the tapped word sooner in busy apps. (df5222b)
+- The paste chip comes back when a bracket or quote pair is put down in code mode, even after typing, so a copied text can go straight inside (decc7ab)
 
 ## 0.6.4: 2026-10-16
 
