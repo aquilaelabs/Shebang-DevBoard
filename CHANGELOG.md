@@ -1,14 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.6.6: 2026-10-21
 
 ### Changed
 
-- Settings → About's source link, the Voice download link and the privacy policy now point to the project's new home, forge.nuffle.me/aquilae-dev/Shebang-DevBoard. (e691508)
+- Settings → About's source link, the Voice download link and the privacy policy now point to the project's new home, forge.nuffle.me/aquilae-dev/Shebang-DevBoard. (14ec585)
 
 ### Fixed
 
-- Fast typing keeps up: after each space the keyboard no longer does slow work that held up the next word, and each tap asks the app for its text fewer times, which matters most in apps that are busy while you type. (5cc4980, b25cfb5)
+- Fast typing keeps up: after each space the keyboard no longer does slow work that held up the next word, and each tap asks the app for its text fewer times, which matters most in apps that are busy while you type. (c71cbe3)
 
 ## 0.6.5: 2026-10-21
 
