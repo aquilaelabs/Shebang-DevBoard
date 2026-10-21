@@ -161,12 +161,18 @@ internal class GlideLearning(
      * rephrase, or the glide was right), one the strip offered for it, or another word. Counts only, for the
      * diagnostics: whether a wrong short word's fix was a tap away (R23).
      */
-    fun replacedBy(text: String) {
+    fun replacedBy(text: String) = replaced(text, picked = false)
+
+    /** The glided word just deleted on its own was replaced by [text], picked from the readings the strip offered after it. */
+    fun pickedAfterDelete(text: String) = replaced(text, picked = true)
+
+    private fun replaced(text: String, picked: Boolean) {
         endDeleting()
         val d = deleted ?: return
         deleted = null
         if (text.isEmpty() || d.offered.isEmpty() || field().noPersonalizedLearning) return
         val how = when {
+            picked -> GlideOutcomes.REPLACED_PICKED_AFTER_DELETE
             text.equals(d.text, ignoreCase = true) -> GlideOutcomes.REPLACED_SAME
             d.offered.any { it.equals(text, ignoreCase = true) } -> GlideOutcomes.REPLACED_OFFERED
             else -> GlideOutcomes.REPLACED_OTHER

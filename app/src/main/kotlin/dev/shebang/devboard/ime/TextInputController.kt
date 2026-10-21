@@ -342,6 +342,20 @@ class TextInputController(
     )
     private var lastGlide: GlideCommit? = null
 
+    /**
+     * A one-word glide backspace just removed, while the strip offers its next readings in its place (R23: the
+     * word meant was often a candidate the strip never showed). [before] is the text before the cursor then:
+     * a pick after anything else changed is not taken.
+     */
+    private class DeletedGlide(
+        val glided: GlidedWord,
+        val words: List<String>,
+        val wordIndices: List<Int>,
+        val after: String,
+        val before: String?,
+    )
+    private var deletedGlide: DeletedGlide? = null
+
     /** When glided words are learned: the last glide's words are open, then held a while, then learned. */
     private val glides = GlideLearning(learner, { dictionaryInUse?.indexOf(it) ?: -1 }) { field }
 
@@ -555,6 +569,8 @@ class TextInputController(
     fun typeText(text: String, tapX: Float = Float.NaN, tapY: Float = Float.NaN) {
         val ic = connection() ?: return
         dropTarget()
+        // A deleted glide's readings are not what is being typed now.
+        if (deletedGlide != null) clearCandidates()
         ownEdit()
         lastAutocorrect = null
         val spaceBefore = lastActionWasSpace
@@ -972,11 +988,13 @@ class TextInputController(
         // Backspace right after a glide removes everything that glide wrote, unlearned: when it still stands
         // right before the cursor (a quick tap elsewhere can outrun the cursor report).
         if (glide != null && ic.getTextBeforeCursor(glide.text.length, 0)?.toString() == glide.text) {
+            val gone = if (glide.words == 1) glides.lastPending() else null
             deleteBefore(ic, glide.text.length)
             glides.deletePending(glide.words)
             glides.textDeleted()
             lastGlide = null
             clearCandidates()
+            if (gone != null) offerAfterDelete(ic, glide, gone)
             return
         }
         // Not a letter off a word being written: text that was there before goes.
@@ -1517,6 +1535,7 @@ class TextInputController(
     }
 
     private fun clearCandidates() {
+        deletedGlide = null
         candidates = emptyList()
         suggestGeneration++
         nextWords.clear()
@@ -1585,6 +1604,14 @@ class TextInputController(
             return
         }
         ownEdit()
+        val gone = deletedGlide
+        if (gone != null && !isComposing && lastGlide == null) {
+            val i = gone.words.indexOf(chosen)
+            if (i >= 0 && ic.getTextBeforeCursor(CONTEXT_CHARS, 0)?.toString() == gone.before) {
+                pickAfterDelete(ic, gone, i)
+                return
+            }
+        }
         if (!isComposing && lastGlide == null && nextWords.isOffered(chosen)) {
             // A predicted word goes in with a space, and the next ones are offered.
             val context = learningContext(ic)
@@ -1656,6 +1683,44 @@ class TextInputController(
             word.setLength(0)
             clearCandidates()
             lastActionWasSpace = !field.isEmail
+            rememberSpaceTail(ic)
+            lastSpaceTime = clock()
+            showPredictions(ic)
+        }
+    }
+
+    /**
+     * Backspace just removed [glide], a one-word glide ([gone]): the strip offers the stroke's next readings, the
+     * best first, without the word removed (the strip showed its first two runners-up already, but a word
+     * deleted is often retyped as one of them, so they lead). Nothing is offered for a glide without any.
+     */
+    private fun offerAfterDelete(ic: InputConnection, glide: GlideCommit, gone: GlidedWord) {
+        val keep = glide.alternatives.indices.filter { !glide.alternatives[it].equals(glide.lastWord, ignoreCase = true) }.take(STRIP_WORDS)
+        if (keep.isEmpty()) return
+        val offer = DeletedGlide(
+            gone, keep.map { glide.alternatives[it] }, keep.map { glide.alternativeWords[it] }, glide.after,
+            ic.getTextBeforeCursor(CONTEXT_CHARS, 0)?.toString(),
+        )
+        ui.showCandidates(arrangeBestMiddle(offer.words))
+        ui.setComposing(true)
+        deletedGlide = offer
+    }
+
+    /**
+     * The word picked from a deleted glide's next readings goes where the glide was, with the space the glide had
+     * after it: the stroke meant it (a correction), and it is learned as picked.
+     */
+    private fun pickAfterDelete(ic: InputConnection, gone: DeletedGlide, i: Int) {
+        val chosen = gone.words[i]
+        val context = learningContext(ic)
+        ic.commitText(chosen + gone.after, 1)
+        glides.pickedAfterDelete(chosen)
+        dictionaryInUse?.let { learner.correction(gone.glided.stroke, gone.wordIndices[i], it) }
+        learnAs(chosen, context)
+        lastOwnTail = chosen + gone.after
+        clearCandidates()
+        if (gone.after.isNotEmpty()) {
+            lastActionWasSpace = true
             rememberSpaceTail(ic)
             lastSpaceTime = clock()
             showPredictions(ic)
@@ -1801,6 +1866,7 @@ class TextInputController(
         if (result.words.isEmpty()) return
         val ic = connection() ?: return
         dictionaryInUse = dictionary
+        deletedGlide = null
         val previousGlide = lastGlide
         identifiers.refresh(ic)
         lastAutocorrect = null

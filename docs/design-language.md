@@ -294,7 +294,7 @@ In Auto mode the bar is replaced by suggestions while a word is being composed a
 
 Applies to: glide, preview, strip
 
-During a glide the suggestion strip shows a single full-width bold line (the words that lift would write). After lift it returns to three slots: runner-up, chosen word (bold, middle), third. Glided words go straight into the field; the keyboard never rewrites text on its own. To redo a word the user taps inside it or selects it: it is underlined (the field's composing underline) and the strip shows it in the middle slot with its alternatives either side; the next glide or a tapped alternative replaces it, keeping its capitals. A cursor at a word's edge targets nothing, so a glide there adds a word; space with a word targeted moves past it.
+During a glide the suggestion strip shows a single full-width bold line (the words that lift would write). After lift it returns to three slots: runner-up, chosen word (bold, middle), third. Glided words go straight into the field; the keyboard never rewrites text on its own. To redo a word the user taps inside it or selects it: it is underlined (the field's composing underline) and the strip shows it in the middle slot with its alternatives either side; the next glide or a tapped alternative replaces it, keeping its capitals. A cursor at a word's edge targets nothing, so a glide there adds a word; space with a word targeted moves past it. When backspace removes a glided word straight after its glide, the strip offers that stroke's next readings in its place (the best in the middle, never the word removed); a tap writes one where the word was, and typing or another glide ends the offer.
 
 ### the launcher setup screen: the mark, three steps with progress, and a test field (Android app)
 
