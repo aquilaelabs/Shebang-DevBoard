@@ -69,7 +69,7 @@ class SettingsActions(
     val onSetup: () -> Unit,
 )
 
-internal const val REPO_URL = "https://github.com/aquilaelabs/Shebang-DevBoard"
+internal const val REPO_URL = "https://forge.nuffle.me/aquilae-dev/Shebang-DevBoard"
 
 private fun voiceInstalled(context: Context): Boolean = context.packageManager.queryIntentServices(
     Intent("dev.shebang.devboard.voice.LISTEN").setPackage(VoiceClient.PACKAGE), 0,

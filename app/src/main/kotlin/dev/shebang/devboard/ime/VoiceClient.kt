@@ -128,7 +128,7 @@ class VoiceClient(private val context: Context, private val listener: Listener) 
         private const val TAG = "DevBoard"
         const val PACKAGE = "dev.shebang.devboard.voice"
         /** Where the add-on is downloaded from. */
-        const val RELEASES_URL = "https://github.com/aquilaelabs/Shebang-DevBoard/releases"
+        const val RELEASES_URL = "https://forge.nuffle.me/aquilae-dev/Shebang-DevBoard/releases"
         private const val SERVICE_ACTION = "dev.shebang.devboard.voice.LISTEN"
         private const val START = 1
         private const val STOP = 2
