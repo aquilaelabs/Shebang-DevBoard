@@ -9,6 +9,7 @@
 ### Fixed
 
 - Tapping one word after another to redo it no longer misses the second tap, and the strip shows the tapped word sooner in busy apps. (56ca683)
+- The paste chip comes back when a bracket or quote pair is put down in code mode, even after typing, so a copied text can go straight inside (fa83cab)
 
 ## 0.6.4: 2026-10-16
 
