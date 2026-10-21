@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Settings → About's source link, the Voice download link and the privacy policy now point to the project's new home, forge.nuffle.me/aquilae-dev/Shebang-DevBoard. (e691508)
+
 ## 0.6.5: 2026-10-21
 
 ### Added
