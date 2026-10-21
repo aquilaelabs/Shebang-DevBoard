@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- After backspace removes a glided word, the strip offers the other words that stroke could have been; tap one to put it in its place (e4865cc)
+
 ### Fixed
 
 - Tapping one word after another to redo it no longer misses the second tap, and the strip shows the tapped word sooner in busy apps. (56ca683)
