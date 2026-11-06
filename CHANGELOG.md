@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Typing or gliding "os" writes OS, as the computer pack has it, instead of Os (ae2c738)
+
 ## 0.6.6: 2026-10-21
 
 ### Changed
