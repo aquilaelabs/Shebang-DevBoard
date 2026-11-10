@@ -1,6 +1,7 @@
 package dev.shebang.devboard.settings
 
 import android.content.Context
+import android.os.Build
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import dev.shebang.devboard.ime.VoiceClient
+import dev.shebang.devboard.scratchpad.ScratchpadTile
 import dev.shebang.devboard.view.Palettes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -372,6 +374,19 @@ fun SettingsCategory(page: SettingsPageId, settings: Settings, actions: Settings
                         SwitchRow(stringResource(R.string.hold_backspace), stringResource(R.string.hold_backspace_text), settings.holdDeletesWords) { v ->
                             update { it.copy(holdDeletesWords = v) }
                         }
+                    }
+                }
+                item {
+                    val context = LocalContext.current
+                    SettingsGroup(stringResource(R.string.group_scratchpad)) {
+                        // Android 13 and later add the tile on request; before that it is dragged in by hand, and
+                        // the row opens the scratchpad itself.
+                        val canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                        NavRow(
+                            stringResource(if (canAsk) R.string.scratchpad_add_tile else R.string.scratchpad_tile),
+                            stringResource(if (canAsk) R.string.scratchpad_add_tile_text else R.string.scratchpad_drag_tile_text),
+                            opensPage = false,
+                        ) { if (canAsk) ScratchpadTile.requestAdd(context) else ScratchpadTile.open(context) }
                     }
                 }
             }

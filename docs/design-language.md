@@ -1,6 +1,6 @@
 # The design language
 
-What this project looks like, in one place. Written by BuilderBot's Design view from the notebook, so edit it there, or edit here and say so in the notebook. Every surface follows it; a change to the look is a change to this file first.
+What this space looks like, in one place. Written by AerieOS's Design view from the notebook, so edit it there, or edit here and say so in the notebook. Every surface follows it; a change to the look is a change to this file first.
 
 It governs the keyboard (IME views) and the Compose setup/settings app.
 
@@ -242,7 +242,7 @@ Short eases on state changes, nothing decorative, and none under prefers-reduced
 
 ## Rules
 
-Each is one rule of the design, by name; a session is handed one on the turn it edits a file or is asked about a word the rule names, and `bb design show NAME` reads one.
+Each is one rule of the design, by name; a session is handed one on the turn it edits a file or is asked about a word the rule names, and `aerie design show NAME` reads one.
 
 ### dynamic-color
 
@@ -279,8 +279,8 @@ Layout of the keyboard in text mode: terminal bar or suggestions above four QWER
 Notes:
   Rows are 52dp in portrait, 40dp in landscape, times the height setting. The bar and the suggestion strip are 44dp. Code mode swaps the four rows for five symbol rows sharing the same total height (every mode is as tall as text mode, so nothing above moves), with ABC, comma, the arrows, space, period and enter on the bottom row; the numeric pad is a 4-column grid, also at text mode's height. The keyboard opens on letters each time; only a terminal field reopens in its app's last mode. The keyboard pads for the navigation bar the IME window hosts on recent Android. While a glide is in progress the strip shows one bold line across its width: the words the glide would write if the finger lifted now. A word the user taps inside (or selects) is underlined in the field, and the strip shows it in the middle slot with its alternatives either side; the next glide or a tapped alternative replaces it. With phrase gliding on, the space key lights up in the pressed colour once a dip counts as a word boundary. The terminal bar's Emoji and Clipboard items (first by default, movable and removable like any item) draw original single-colour glyphs in strip-text, like the mic: a ring face with block-cursor eyes, and a board with a solid clip. Each opens a panel in place of the keys, at the keys' height, on background: the emoji panel has category tabs (the selected one on key-functional), an eight-column grid and Recent first; the clipboard panel a 'Clipboard' header in key-text-secondary with Clear, then copies as key-coloured rows (two lines, key-text) with Pin (Pinned on the accent) and remove chips. Both end in a row of ABC and backspace on key-functional around a space key with its cursor mark.
 This page's own rules:
-  keyboard-text/strip: strip, suggestion, bar (`bb design show keyboard-text/strip` reads it)
-  keyboard-text/glide-preview: glide, preview, strip (`bb design show keyboard-text/glide-preview` reads it)
+  keyboard-text/strip: strip, suggestion, bar (`aerie design show keyboard-text/strip` reads it)
+  keyboard-text/glide-preview: glide, preview, strip (`aerie design show keyboard-text/glide-preview` reads it)
 
 #### Rules of the keyboard in text mode: terminal bar or suggestions above four QWERTY rows's own
 
@@ -338,7 +338,7 @@ Layout of the glide recorder: prompts common words and records glides on a copy 
 Notes:
   Reached from Settings > Typing > Record glides. Each finished glide is saved with the prompt, its touch points and times, and the letter key centres, then the next word appears. Delete all asks first.
 This page's own rules:
-  glide-recorder/privacy: record, trace, export (`bb design show glide-recorder/privacy` reads it)
+  glide-recorder/privacy: record, trace, export (`aerie design show glide-recorder/privacy` reads it)
 
 #### Rules of the glide recorder: prompts common words and records glides on a copy of the keyboard's own
 
@@ -347,3 +347,25 @@ This page's own rules:
 Applies to: record, trace, export
 
 Only prompted words are recorded, in the app's private files; nothing leaves the phone except through Export and the system file picker.
+
+### the scratchpad: a box over any screen, opened from its Quick Settings tile, to type in when no app offers a field (Android app)
+
+Platform: an Android app: Material's shapes and elevation, 48dp touch targets, the app's sections as a bottom bar, and the system's back gesture respected.
+Layout of the scratchpad: a box over any screen, opened from its Quick Settings tile, to type in when no app offers a field on a phone frame (6 columns by 12 rows), from the Mobile app template, numbered in drawing order (a later block draws over an earlier one where they overlap):
+  1. Overlay (a dialog, sheet, drawer, popover or toast over the page): Scrim over whatever was on screen (black at 32%); a tap closes the box and keeps the text, filling the frame
+  2. Card (a box holding one thing): The box: card colour (the theme's key), 8dp corners, 16dp from the sides, right above the keyboard, across the middle, rows 5 to 8 of 12, inside block 1 (Overlay: Scrim over whatever was on screen (black)
+  3. Form (fields a person fills in): Text field, outlined, 3 lines at least, placeholder 'Type or glide here, then copy or share it', across the middle, rows 5 to 6 of 12, inside block 2 (Card: The box)
+  4. Button (an action to press): Clear (text button), then Share (outlined) and Copy (filled accent) at the right, across the middle, row 7 of 12, inside block 2 (Card: The box)
+  5. Content (the main reading or working area): The keyboard, opened with the field focused, across the bottom, rows 9 to 12 of 12
+Notes:
+  Opened from the Scratchpad tile (the Shebang mark, label Scratchpad, subtitle Shebang) or Settings > Typing > Scratchpad, which on Android 13+ asks the system to add the tile. Copy puts the text on the clipboard and Share opens the share sheet; each closes the box and empties the draft. Back or a tap on the scrim closes it and keeps the draft for next time. It wears the chosen theme like the settings screens. A floating #! bubble that opens it (off by default, needs Display over other apps) is planned (R43).
+This page's own rules:
+  scratchpad/privacy: app/src/main/kotlin/dev/shebang/devboard/scratchpad; scratchpad, draft (`aerie design show scratchpad/privacy` reads it)
+
+#### Rules of the scratchpad: a box over any screen, opened from its Quick Settings tile, to type in when no app offers a field's own
+
+##### scratchpad/privacy
+
+Applies to: app/src/main/kotlin/dev/shebang/devboard/scratchpad; scratchpad, draft
+
+The draft stays in the app's private files, never in backups or a diagnostics export, and is deleted once copied, shared or cleared.
