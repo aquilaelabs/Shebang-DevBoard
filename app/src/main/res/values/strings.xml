@@ -449,17 +449,4 @@
     <string name="emoji_symbols">Symbols</string>
     <string name="emoji_flags">Flags</string>
     <string name="email_fill">Fill in %1$s</string>
-    <!-- Scratchpad: a Quick Settings tile opens a box to type into when no app offers a field -->
-    <string name="scratchpad_tile">Scratchpad</string>
-    <string name="scratchpad_tile_subtitle">Shebang</string>
-    <string name="scratchpad_hint">Type or glide here, then copy or share it</string>
-    <string name="scratchpad_copy">Copy</string>
-    <string name="scratchpad_share">Share</string>
-    <string name="scratchpad_clear">Clear</string>
-    <string name="scratchpad_copied">Copied</string>
-    <string name="group_scratchpad">Scratchpad</string>
-    <string name="scratchpad_add_tile">Add the Scratchpad tile</string>
-    <string name="scratchpad_add_tile_text">A Quick Settings button that opens a box to type in, with the keyboard up, when no app offers a field. Copy or share what you write.</string>
-    <string name="scratchpad_drag_tile_text">Opens a box to type in, then copy or share what you write. Add its tile from Quick Settings\' edit view to open it from anywhere.</string>
-    <string name="scratchpad_tile_added">The Scratchpad tile is in Quick Settings</string>
 </resources>

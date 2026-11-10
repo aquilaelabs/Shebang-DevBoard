@@ -3,13 +3,4 @@
     <style name="Theme.DevBoard" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
     </style>
-
-    <!-- The scratchpad: drawn over whatever was on screen, its own scrim and box in Compose. -->
-    <style name="Theme.DevBoard.Scratchpad" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowNoTitle">true</item>
-        <item name="android:backgroundDimEnabled">false</item>
-        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
-    </style>
 </resources>

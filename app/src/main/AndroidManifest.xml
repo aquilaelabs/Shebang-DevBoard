@@ -68,28 +68,5 @@
             android:exported="true"
             android:windowSoftInputMode="adjustResize"
             android:label="@string/settings_title" />
-
-        <!-- The scratchpad: a box to type into, opened from its Quick Settings tile when no app offers a field.
-             Binding a tile is the system's permission to hold, not one this app asks for. -->
-        <activity
-            android:name=".scratchpad.ScratchpadActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTask"
-            android:taskAffinity=""
-            android:label="@string/scratchpad_tile"
-            android:theme="@style/Theme.DevBoard.Scratchpad"
-            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
-
-        <service
-            android:name=".scratchpad.ScratchpadTileService"
-            android:exported="true"
-            android:icon="@drawable/ic_tile_scratchpad"
-            android:label="@string/scratchpad_tile"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
     </application>
 </manifest>
