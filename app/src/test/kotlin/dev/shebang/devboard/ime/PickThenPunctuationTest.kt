@@ -271,6 +271,29 @@ class PickThenPunctuationTest {
         glide("gmail")
         type(".com ")
         assertEquals("First.last@example.com ", ic.toString())
+        // The @ is on the symbols: switching to them keeps the split open for it.
+        reset()
+        type("First.")
+        glide("last", capitalize = true)
+        controller.finishComposing()
+        type("@")
+        assertEquals("First.last@", ic.toString())
+    }
+
+    @Test
+    fun leavingTheLettersStillEndsASentenceUnlessAnAtOrFullStopFollows() {
+        // Switching to the symbols for a question mark: the full stop still ended a sentence.
+        reset(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        type("soon.Love")
+        controller.finishComposing()
+        type("?")
+        assertEquals("soon. Love?", ic.toString())
+        // A full stop from the symbols makes a dotted name, as it does typed straight on ("test.neat.").
+        reset()
+        type("test.neat")
+        controller.finishComposing()
+        type(".")
+        assertEquals("test.neat.", ic.toString())
     }
 
     @Test

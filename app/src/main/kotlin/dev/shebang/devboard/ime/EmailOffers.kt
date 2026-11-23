@@ -50,17 +50,25 @@ internal class EmailOffers(private val background: Executor) {
      * remembered, not an address the field came with.
      *
      * Another text field (a message, a form that does not say it wants an address) offers them too once what
-     * is typed is shaped like the start of one ([beginsAnAddress]: "first.l", "sue@"), but remembers nothing.
+     * is typed is shaped like the start of one ([beginsAnAddress]: "first.l", "sue@"), but remembers nothing. It
+     * reads the field only when [mayBeAddress] (an address's mark was typed since the last space), and never in an
+     * exact field (a web terminal), where filling an address in would rewrite text the page has already taken (B17).
      */
-    fun refresh(field: FieldInfo, ic: InputConnection?, edited: Boolean, words: Dictionary? = null): List<String>? {
+    fun refresh(field: FieldInfo, ic: InputConnection?, edited: Boolean, words: Dictionary? = null, mayBeAddress: Boolean = true): List<String>? {
         offer = emptyList()
         val memory = memory ?: return null
         if (ic == null) return null
         val emailField = field.variant == FieldVariant.EMAIL
-        if (!emailField && field.variant != FieldVariant.PLAIN) return null
+        if (!emailField) {
+            if (field.variant != FieldVariant.PLAIN || field.exact) return null
+            if (!mayBeAddress) {
+                dismissed = false
+                return null
+            }
+        }
         if (emailField && edited) keep(field, ic)
         if (!field.allowsComposing || !ic.getSelectedText(0).isNullOrEmpty()) return null
-        val typed = typed(ic) ?: return null
+        val typed = typed(ic, if (emailField) MAX_EMAIL else ADDRESS_WINDOW) ?: return null
         if (!emailField) {
             if (!beginsAnAddress(typed)) {
                 dismissed = false
@@ -103,9 +111,9 @@ internal class EmailOffers(private val background: Executor) {
         if (text.isNotBlank()) background.execute { memory.record(text) }
     }
 
-    /** What is being typed in an email field: the text before the cursor back to a space, comma or semicolon. */
-    private fun typed(ic: InputConnection): String? {
-        val before = ic.getTextBeforeCursor(MAX_EMAIL, 0)?.toString() ?: return null
+    /** What is being typed: the last [chars] before the cursor, back to a space, comma or semicolon. */
+    private fun typed(ic: InputConnection, chars: Int = MAX_EMAIL): String? {
+        val before = ic.getTextBeforeCursor(chars, 0)?.toString() ?: return null
         return before.split(EmailMemory.SEPARATORS).last()
     }
 
@@ -120,6 +128,11 @@ internal class EmailOffers(private val background: Executor) {
 
         /** Text read around the cursor in an email field: a few addresses' worth. */
         const val MAX_EMAIL = 1000
+        /**
+         * Text read before the cursor in another field: one address's worth, and no more than the keyboard's own
+         * read of the words before (64 characters and the word), so the read cache answers it while letters are typed.
+         */
+        const val ADDRESS_WINDOW = 64
         /** Addresses offered at once, at most. */
         const val MAX_OFFERED = 10
     }
