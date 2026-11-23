@@ -70,6 +70,19 @@ class GlideOutcomesTest {
     }
 
     @Test
+    fun aPickAfterDeletingIsCountedApart() {
+        val o = GlideOutcomes(file)
+        o.addReplacement(GlideOutcomes.REPLACED_PICKED_AFTER_DELETE, 4, GlideOutcomes.RANK_4_TO_10)
+        o.addReplacement(GlideOutcomes.REPLACED_OTHER, 4, GlideOutcomes.RANK_NOT_A_CANDIDATE)
+        o.save()
+        val r = GlideOutcomes(file).summary()["replacedAfterDelete"]!!.jsonObject["all"]!!.jsonObject
+        assertEquals(2, r["deleted"]!!.jsonPrimitive.int)
+        assertEquals(1, r["byAPickAfterDeleting"]!!.jsonPrimitive.int)
+        assertEquals(1, r["byAnotherWord"]!!.jsonPrimitive.int)
+        assertEquals(1, r["byShapeRank"]!!.jsonObject["fourthToTenth"]!!.jsonPrimitive.int)
+    }
+
+    @Test
     fun strokesAreCountedInBandsOfReachAndDuration() {
         val o = GlideOutcomes(file)
         // A tap that slid: one letter, under a key, quick; deleted.

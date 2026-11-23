@@ -40,7 +40,41 @@ class LetterPrior(
         return out
     }
 
+    /**
+     * [next] for an empty prefix, the first letter of a word, without weighing every word: all but [followers]
+     * weigh [unseen] times their [baseWeight], so [base] (from [letterSums] of [baseWeight]) holds their sums by
+     * first letter, and only the followers are weighed one by one.
+     */
+    fun first(base: DoubleArray, baseWeight: (Int) -> Double, unseen: Double, followers: IntArray): FloatArray? {
+        val sums = DoubleArray(26) { unseen * base[it] }
+        for (i in followers) {
+            val w = dict.lower[i]
+            if (w.isEmpty()) continue
+            val c = w[0] - 'a'
+            if (c !in 0..25) continue
+            sums[c] += weight(i) - unseen * baseWeight(i)
+        }
+        for (c in 0 until 26) if (sums[c] < 0.0) sums[c] = 0.0
+        val total = sums.sum()
+        if (total <= 0.0) return null
+        val out = FloatArray(27) { if (it < 26) (sums[it] / total).toFloat() else 0f }
+        out[END] = Float.NaN
+        return out
+    }
+
     companion object {
+        /** The sums of [weight] over the dictionary's words by first letter, a..z, for [first]. */
+        fun letterSums(dict: Dictionary, weight: (Int) -> Double): DoubleArray {
+            val sums = DoubleArray(26)
+            for (i in 0 until dict.size) {
+                val w = dict.lower[i]
+                if (w.isEmpty()) continue
+                val c = w[0] - 'a'
+                if (c in 0..25) sums[c] += weight(i)
+            }
+            return sums
+        }
+
         /** Index of the word's end in what [next] returns. */
         const val END = 26
 

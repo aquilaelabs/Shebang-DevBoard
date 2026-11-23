@@ -265,6 +265,59 @@ class GlideCommitTest {
     }
 
     @Test
+    fun backspaceAfterAGlideOffersItsNextReadingsAndAPickGoesWhereItWas() {
+        glide("hello")
+        glide("world", runnersUp = listOf("would", "word", "worlds"))
+        controller.backspace()
+        assertEquals("hello ", ic.toString())
+        assertEquals(TextInputController.arrangeBestMiddle(listOf("would", "word", "worlds")), strip)
+        controller.pickCandidate("word")
+        assertEquals("hello word", ic.toString())
+        // Counted as picked after deleting; the stroke meant the word picked, which is learned after "hello".
+        assertEquals(GlideOutcomes.REPLACED_PICKED_AFTER_DELETE to 5, replacements.single())
+        assertTrue(corrections.single().first === strokes["world"])
+        assertEquals(idx("word"), corrections.single().second)
+        assertTrue(learned.any { it.first == "word" && it.second == "hello" })
+        // A glide after it is a word of its own.
+        glide("again")
+        assertEquals("hello word again", ic.toString())
+    }
+
+    @Test
+    fun aDeletedGlidesOfferIsNotTakenOnceTheTextMoved() {
+        glide("hello")
+        glide("world", runnersUp = listOf("would", "word"))
+        controller.backspace()
+        userMovesCursor(5)
+        controller.pickCandidate("word")
+        assertEquals("hello ", ic.toString())
+        assertTrue(replacements.isEmpty())
+    }
+
+    @Test
+    fun typingAfterADeletedGlideEndsItsOffer() {
+        glide("hello")
+        glide("world", runnersUp = listOf("would", "word"))
+        controller.backspace()
+        val offer = strip
+        type("w")
+        assertTrue(strip != offer)
+        // The word typed is the replacement, counted as another word.
+        type("o ")
+        assertEquals("hello wo ", ic.toString())
+        assertEquals(GlideOutcomes.REPLACED_OTHER, replacements.single().first)
+    }
+
+    @Test
+    fun aDeletedPhraseGlideOffersNothing() {
+        glide("hello")
+        glide("good", "morning")
+        controller.backspace()
+        assertEquals("hello ", ic.toString())
+        assertEquals(emptyList<String>(), strip)
+    }
+
+    @Test
     fun backspaceAfterAQuickTapAwayDeletesOneCharacter() {
         glide("hello")
         glide("world")

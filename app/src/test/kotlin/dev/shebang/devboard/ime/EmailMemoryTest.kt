@@ -165,6 +165,30 @@ class EmailMemoryTest {
     }
 
     @Test
+    fun aPlainFieldOffersAnAddressOnceWhatIsTypedIsShapedLikeOne() {
+        // The owner's report (22 Nov): typing their address into a plain field (one that starts with a capital)
+        // offered nothing. Past a full stop or an @ inside what is typed, it is an address, and the cards come.
+        memory.record("first.last@example.com")
+        memory.record("ana@example.org")
+        val c = controller(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        type(c, "Sue")
+        assertEquals(emptyList<String>(), cards)
+        // A full stop alone may end a sentence ("I saw First."): nothing yet.
+        type(c, ".")
+        assertEquals(emptyList<String>(), cards)
+        type(c, "b")
+        assertEquals(listOf("first.last@example.com"), cards)
+        c.pickEmail("first.last@example.com")
+        assertEquals("first.last@example.com", ic.toString())
+        // An @ says so too.
+        type(c, " ana@")
+        assertEquals(listOf("ana@example.org"), cards)
+        // Not remembered from a plain field.
+        c.rememberEmails()
+        assertEquals(listOf("ana@example.org", "first.last@example.com"), memory.list().map { it.address }.sorted())
+    }
+
+    @Test
     fun otherFieldsNeitherOfferNorRemember() {
         memory.record("sue@example.com")
         val c = controller(InputType.TYPE_CLASS_TEXT)

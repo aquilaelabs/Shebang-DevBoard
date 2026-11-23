@@ -1,10 +1,36 @@
 # Changelog
 
-## Unreleased
+## 0.6.7: 2026-11-23
+
+### Changed
+
+- The clipboard panel has an Enter key in its bottom-right corner, as on the keyboard, so you can paste and send without going back to the keys (fdaf9eb)
+
+### Fixed
+
+- Typing or gliding "os" writes OS, as the computer pack has it, instead of Os (ae2c738)
+- Typing an email address in an ordinary text field keeps it whole: no space after its full stop, even when you switch to the symbols for the @, and your remembered addresses are offered as you type it (9fb6e1b)
+
+## 0.6.6: 2026-10-21
+
+### Changed
+
+- Settings → About's source link, the Voice download link and the privacy policy now point to the project's new home, forge.nuffle.me/aquilae-dev/Shebang-DevBoard. (e691508)
+
+### Fixed
+
+- Fast typing keeps up: after each space the keyboard no longer does slow work that held up the next word, and each tap asks the app for its text fewer times, which matters most in apps that are busy while you type. (5cc4980, b25cfb5)
+
+## 0.6.5: 2026-10-21
+
+### Added
+
+- After backspace removes a glided word, the strip offers the other words that stroke could have been; tap one to put it in its place (e4865cc)
 
 ### Fixed
 
 - Tapping one word after another to redo it no longer misses the second tap, and the strip shows the tapped word sooner in busy apps. (56ca683)
+- The paste chip comes back when a bracket or quote pair is put down in code mode, even after typing, so a copied text can go straight inside (fa83cab)
 
 ## 0.6.4: 2026-10-16
 

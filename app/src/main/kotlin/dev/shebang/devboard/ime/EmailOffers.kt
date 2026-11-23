@@ -48,14 +48,28 @@ internal class EmailOffers(private val background: Executor) {
      * not an email field, no connection, a field that does not compose, or a selection. With [edited] (not when
      * the field starts), what the field holds is kept for [remember]: only what the user typed there is
      * remembered, not an address the field came with.
+     *
+     * Another text field (a message, a form that does not say it wants an address) offers them too once what
+     * is typed is shaped like the start of one ([beginsAnAddress]: "first.l", "sue@"), but remembers nothing.
      */
     fun refresh(field: FieldInfo, ic: InputConnection?, edited: Boolean, words: Dictionary? = null): List<String>? {
         offer = emptyList()
         val memory = memory ?: return null
-        if (field.variant != FieldVariant.EMAIL || ic == null) return null
-        if (edited) keep(field, ic)
+        if (ic == null) return null
+        val emailField = field.variant == FieldVariant.EMAIL
+        if (!emailField && field.variant != FieldVariant.PLAIN) return null
+        if (emailField && edited) keep(field, ic)
         if (!field.allowsComposing || !ic.getSelectedText(0).isNullOrEmpty()) return null
         val typed = typed(ic) ?: return null
+        if (!emailField) {
+            if (!beginsAnAddress(typed)) {
+                dismissed = false
+                return null
+            }
+            if (dismissed) return offer
+            offer = memory.matching(typed, MAX_OFFERED)
+            return offer
+        }
         if (typed.isEmpty()) {
             // A new address begun: what was swiped away for the last one is offered again.
             dismissed = false
@@ -96,6 +110,14 @@ internal class EmailOffers(private val background: Executor) {
     }
 
     private companion object {
+        /**
+         * Typed text that can only be an address's start, outside an email field: an @ in it, or a full stop,
+         * underscore or plus with a letter or digit after it ("first.l"; "First." alone may end a sentence).
+         */
+        private val ADDRESS_START = Regex("[A-Za-z0-9][A-Za-z0-9._%+\\-]*(@[A-Za-z0-9.\\-]*|[._+][A-Za-z0-9][A-Za-z0-9._%+\\-]*)")
+
+        fun beginsAnAddress(typed: String) = ADDRESS_START.matches(typed)
+
         /** Text read around the cursor in an email field: a few addresses' worth. */
         const val MAX_EMAIL = 1000
         /** Addresses offered at once, at most. */

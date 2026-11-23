@@ -11,6 +11,7 @@ and suggestions rank after the regular words (see docs/decisions.md, "Dictionari
   pack_dev.txt       development, Linux and terminal words: tools/packs/dev.txt
   pack_computer.txt  computer terms: tools/packs/computer.txt
   pack_slang.txt     chat abbreviations and slang: tools/packs/slang.txt (tier 70, below every other word)
+None of them holds a word tools/blocked_words.py blocks.
 A word in a pack list leaves the regular words unless it is a common one there (tier 35 or better), so
 turning a pack off never takes away an everyday word ("terminal", "kernel" if common).
 
@@ -26,6 +27,8 @@ SCOWL is redistributable under its permissive notice (see THIRD_PARTY_NOTICES.md
 import argparse
 import os
 import sys
+
+import blocked_words
 
 LEVELS = [10, 20, 35, 40, 50, 60]
 # American English spelling; "english" lists are the shared core.
@@ -63,6 +66,9 @@ def read_list(path):
 
 
 def write_list(path, words):
+    # Slurs never ship, whichever list they came from (tools/blocked_words.py).
+    blocked = blocked_words.load()
+    words = {w: t for w, t in words.items() if not blocked_words.is_blocked(w, blocked)}
     with open(path, "w", encoding="utf-8") as fh:
         # Within one lowercase form, the spelling to write first: the commonest tier, then the all-lowercase
         # one ("wood" before the name "Wood"), as the app's Dictionary.parse orders it.

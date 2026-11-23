@@ -58,6 +58,8 @@ class TextInputController(
         fun setPredicting() = setComposing(true)
         /** A letter was typed into a word: a chip offering to paste is no longer wanted. */
         fun wordStarted() = Unit
+        /** A bracket or quote pair was put down with the cursor between: a paste is likely there. */
+        fun pairOpened() = Unit
         /**
          * Space will autocorrect [typed] to [fix]: the strip offers [typed] with a check mark to keep it, the
          * correction marked as the one that will go in, and [other].
@@ -170,7 +172,17 @@ class TextInputController(
         }
     }
 
-    private var priorGeneration = 0
+    /** Read in the background too: a job for odds already replaced is dropped before it starts. */
+    @Volatile private var priorGeneration = 0
+
+    /** What the last odds were asked for: the same question again (the field reporting the edit) is not re-asked. */
+    private data class PriorAsked(val dictionary: Dictionary, val lm: NgramModel, val suggester: Suggester?, val prefix: String, val context2: Int, val context1: Int)
+    private var priorAsked: PriorAsked? = null
+    /** The answer to [priorAsked], once it has come. */
+    private var priorAnswer: FloatArray? = null
+
+    /** The dictionary's unigram weights summed by first letter, for odds at a word's start ([LetterPrior.first]); per model. */
+    private var startLetters: Pair<NgramModel, DoubleArray>? = null
 
     /**
      * Works out, in the background, how likely each letter is next given the word typed so far and the words
@@ -179,32 +191,62 @@ class TextInputController(
      * email, URL, number or terminal fields.
      */
     fun refreshLetterPrior() {
-        val gen = ++priorGeneration
-        ui.setLetterPrior(null)
         val plainText = !codeMode && field.allowsComposing && field.variant == FieldVariant.PLAIN
         ui.setSpaceFromLetters(plainText)
-        if (!plainText) return
+        val asked = if (plainText) priorQuestion() else null
+        if (asked != null && asked == priorAsked) {
+            // Asked already: its odds stand (handed over again, in case the keyboard was rebuilt), or are on their way.
+            priorAnswer?.let { ui.setLetterPrior(it) }
+            return
+        }
+        val gen = ++priorGeneration
+        priorAsked = asked
+        priorAnswer = null
+        ui.setLetterPrior(null)
+        if (asked == null) return
+        val (dictionary, lm, users, prefix, context2, context1) = asked
+        background.execute {
+            if (gen != priorGeneration) return@execute
+            val weight = { i: Int ->
+                kotlin.math.exp(-(Suggester.CONTEXT_WEIGHT * lm.cost3(i, context2, context1) + (1 - Suggester.CONTEXT_WEIGHT) * lm.unigramCost(i)).toDouble())
+            }
+            val letters = LetterPrior(dictionary, weight)
+            val prior = if (prefix.isEmpty()) {
+                // At a word's start every word is a candidate: only those seen after the words before are weighed
+                // one by one, the rest by their sums.
+                val uni = { i: Int -> kotlin.math.exp(-lm.unigramCost(i).toDouble()) }
+                val base = startLetters?.takeIf { it.first === lm }?.second ?: LetterPrior.letterSums(dictionary, uni).also { startLetters = lm to it }
+                val unseen = kotlin.math.exp(-(Suggester.CONTEXT_WEIGHT * lm.unseenCost(context2, context1)).toDouble())
+                letters.first(base, uni, unseen, lm.followers(context2, context1))
+            } else {
+                letters.next(prefix)
+            }
+            postToMain {
+                if (gen == priorGeneration && users === suggester) {
+                    priorAnswer = prior
+                    ui.setLetterPrior(prior)
+                }
+            }
+        }
+    }
+
+    /** What to ask [LetterPrior] here, or null for no opinion. */
+    private fun priorQuestion(): PriorAsked? {
         // Inside a word the user pointed at there is no opinion (below), and asking the field would wait on its
         // underline.
-        if (cursorInTarget) return
-        val (dictionary, lm) = predictionModel ?: return
-        val ic = connection() ?: return
-        if (!ic.getSelectedText(0).isNullOrEmpty()) return
+        if (cursorInTarget) return null
+        val (dictionary, lm) = predictionModel ?: return null
+        val ic = connection() ?: return null
+        if (!ic.getSelectedText(0).isNullOrEmpty()) return null
         val prefix = if (isComposing) word.toString().lowercase() else ""
-        if (prefix.any { it !in 'a'..'z' }) return
+        if (prefix.any { it !in 'a'..'z' }) return null
         // Mid-word in text the keyboard is not composing (after a tap inside a word): no opinion.
         if (!isComposing) {
             val before = ic.getTextBeforeCursor(1, 0)
-            if (!before.isNullOrEmpty() && isLetterInWord(before[0])) return
+            if (!before.isNullOrEmpty() && isLetterInWord(before[0])) return null
         }
-        val context = currentContext(ic) ?: return
-        val users = suggester
-        background.execute {
-            val prior = LetterPrior(dictionary) { i ->
-                kotlin.math.exp(-(Suggester.CONTEXT_WEIGHT * lm.cost3(i, context.context2, context.context1) + (1 - Suggester.CONTEXT_WEIGHT) * lm.unigramCost(i)).toDouble())
-            }.next(prefix)
-            postToMain { if (gen == priorGeneration && users === suggester) ui.setLetterPrior(prior) }
-        }
+        val context = currentContext(ic) ?: return null
+        return PriorAsked(dictionary, lm, suggester, prefix, context.context2, context.context1)
     }
 
     /**
@@ -304,7 +346,8 @@ class TextInputController(
     private var reopened: String? = null
     private var reopenedGlide: GlidedWord? = null
     private val reopenedUnchanged: Boolean get() = reopened != null && word.toString() == reopened
-    private var suggestGeneration = 0
+    /** Read in the background too: a job for suggestions already replaced is dropped before it starts. */
+    @Volatile private var suggestGeneration = 0
     private var lastSpaceTime = 0L
     private var lastActionWasSpace = false
     /**
@@ -341,6 +384,20 @@ class TextInputController(
         val dotSplit: Pair<String, String>? = null,
     )
     private var lastGlide: GlideCommit? = null
+
+    /**
+     * A one-word glide backspace just removed, while the strip offers its next readings in its place (R23: the
+     * word meant was often a candidate the strip never showed). [before] is the text before the cursor then:
+     * a pick after anything else changed is not taken.
+     */
+    private class DeletedGlide(
+        val glided: GlidedWord,
+        val words: List<String>,
+        val wordIndices: List<Int>,
+        val after: String,
+        val before: String?,
+    )
+    private var deletedGlide: DeletedGlide? = null
 
     /** When glided words are learned: the last glide's words are open, then held a while, then learned. */
     private val glides = GlideLearning(learner, { dictionaryInUse?.indexOf(it) ?: -1 }) { field }
@@ -555,6 +612,8 @@ class TextInputController(
     fun typeText(text: String, tapX: Float = Float.NaN, tapY: Float = Float.NaN) {
         val ic = connection() ?: return
         dropTarget()
+        // A deleted glide's readings are not what is being typed now.
+        if (deletedGlide != null) clearCandidates()
         ownEdit()
         lastAutocorrect = null
         val spaceBefore = lastActionWasSpace
@@ -570,7 +629,7 @@ class TextInputController(
         settle()
         lastGlide = null
         if (glideBefore != null || nextWords.offered.isNotEmpty()) clearCandidates()
-        if (text == "." && word.isEmpty() && joinAtSecondFullStop(ic, glideBefore)) return
+        if ((text == "." || text == "@") && word.isEmpty() && joinAtSecondFullStop(ic, glideBefore, text)) return
         if (field.allowsComposing && isWordChar(text)) {
             // A letter right after a glide starts a new word, as a glide right after typing does (when the glide
             // still stands right before the cursor and nothing is selected).
@@ -779,6 +838,7 @@ class TextInputController(
         ic.commitText(c.toString(), 1)
         ic.commitText(closing.toString(), 0)
         ic.endBatchEdit()
+        ui.pairOpened()
         return true
     }
 
@@ -972,11 +1032,13 @@ class TextInputController(
         // Backspace right after a glide removes everything that glide wrote, unlearned: when it still stands
         // right before the cursor (a quick tap elsewhere can outrun the cursor report).
         if (glide != null && ic.getTextBeforeCursor(glide.text.length, 0)?.toString() == glide.text) {
+            val gone = if (glide.words == 1) glides.lastPending() else null
             deleteBefore(ic, glide.text.length)
             glides.deletePending(glide.words)
             glides.textDeleted()
             lastGlide = null
             clearCandidates()
+            if (gone != null) offerAfterDelete(ic, glide, gone)
             return
         }
         // Not a letter off a word being written: text that was there before goes.
@@ -1247,13 +1309,17 @@ class TextInputController(
         }
     }
 
-    /** Commits the composing word so a KeyEvent or snippet lands after it; drops the target. */
+    /**
+     * Commits the composing word so a KeyEvent or snippet lands after it; drops the target. The word stays as
+     * typed: what comes next is not known yet, so a full stop typed onto the word before is not taken for a
+     * sentence's end ("First.last", then the symbols for its @).
+     */
     fun finishComposing() {
         val ic = connection() ?: return
         dropTarget()
         ownEdit()
         lastAutocorrect = null
-        if (isComposing) endWord(ic, "", correct = false, deferOk = false)
+        if (isComposing) endWord(ic, "", correct = false, deferOk = false, split = false)
         lastGlide = null
         settle()
         clearCandidates()
@@ -1274,7 +1340,7 @@ class TextInputController(
      * [deferOk] the correction is worked out in the background and applied if the word and what follows still
      * stand as typed.
      */
-    private fun endWord(ic: InputConnection, after: String, correct: Boolean, deferOk: Boolean) {
+    private fun endWord(ic: InputConnection, after: String, correct: Boolean, deferOk: Boolean, split: Boolean = true) {
         val typed = word.toString()
         val taps = currentTaps()
         val before = currentContext(ic)
@@ -1301,8 +1367,9 @@ class TextInputController(
         // A full stop typed onto the word before ("hello.world"): a sentence's end unless the two joined are a known
         // name, so the space goes in (and the capital, where the field starts sentences with one); a name like
         // "node.js" stays as typed.
-        // A full stop typed straight onto this word too ("test.neat.") makes the two parts of a dotted name.
-        val lead = if (after != "." && sentenceAfterFullStop(ic, typed)) " " else ""
+        // A full stop typed straight onto this word too ("test.neat.") makes the two parts of a dotted name, and an
+        // @ an address's name ("first.last@").
+        val lead = if (split && after != "." && after != "@" && sentenceAfterFullStop(ic, typed)) " " else ""
         // The pronoun I, but not the "i" of a name joined by punctuation ("n.m.i").
         val pronounCased = !field.noAutocorrect && (lead.isNotEmpty() || !gluedToPrevious(ic, typed))
         if (pronounCased) commit = pronounCase(commit)
@@ -1471,7 +1538,8 @@ class TextInputController(
 
     /**
      * In an email field, offers the remembered addresses that begin with what is being typed (the most used
-     * while nothing is), in place of word suggestions. Call after each edit, and with [edited] false when the
+     * while nothing is), in place of word suggestions; in another text field, once what is typed is shaped
+     * like an address ([EmailOffers.refresh]). Call after each edit, and with [edited] false when the
      * field starts: only what the user typed there is remembered, not an address the field came with.
      */
     fun refreshEmails(edited: Boolean = true) {
@@ -1517,6 +1585,7 @@ class TextInputController(
     }
 
     private fun clearCandidates() {
+        deletedGlide = null
         candidates = emptyList()
         suggestGeneration++
         nextWords.clear()
@@ -1538,6 +1607,8 @@ class TextInputController(
             (ic == null || (!gluedToPrevious(ic, typed) && !capitalisedOnPurpose(ic, typed))) &&
             (ic == null || !appearsInText(ic, typed))
         background.execute {
+            // Typed past already (a quick typist outruns the search): only the newest word's is worth working out.
+            if (gen != suggestGeneration) return@execute
             val result = s.suggest(typed, Suggester.AUTOCORRECT_CANDIDATES, taps, context)
             val fix = if (correctable) s.autocorrectFrom(typed, result, taps, context)?.takeIf { it != typed && keepsPunctuation(typed, it) } else null
             postToMain {
@@ -1585,6 +1656,14 @@ class TextInputController(
             return
         }
         ownEdit()
+        val gone = deletedGlide
+        if (gone != null && !isComposing && lastGlide == null) {
+            val i = gone.words.indexOf(chosen)
+            if (i >= 0 && ic.getTextBeforeCursor(CONTEXT_CHARS, 0)?.toString() == gone.before) {
+                pickAfterDelete(ic, gone, i)
+                return
+            }
+        }
         if (!isComposing && lastGlide == null && nextWords.isOffered(chosen)) {
             // A predicted word goes in with a space, and the next ones are offered.
             val context = learningContext(ic)
@@ -1656,6 +1735,44 @@ class TextInputController(
             word.setLength(0)
             clearCandidates()
             lastActionWasSpace = !field.isEmail
+            rememberSpaceTail(ic)
+            lastSpaceTime = clock()
+            showPredictions(ic)
+        }
+    }
+
+    /**
+     * Backspace just removed [glide], a one-word glide ([gone]): the strip offers the stroke's next readings, the
+     * best first, without the word removed (the strip showed its first two runners-up already, but a word
+     * deleted is often retyped as one of them, so they lead). Nothing is offered for a glide without any.
+     */
+    private fun offerAfterDelete(ic: InputConnection, glide: GlideCommit, gone: GlidedWord) {
+        val keep = glide.alternatives.indices.filter { !glide.alternatives[it].equals(glide.lastWord, ignoreCase = true) }.take(STRIP_WORDS)
+        if (keep.isEmpty()) return
+        val offer = DeletedGlide(
+            gone, keep.map { glide.alternatives[it] }, keep.map { glide.alternativeWords[it] }, glide.after,
+            ic.getTextBeforeCursor(CONTEXT_CHARS, 0)?.toString(),
+        )
+        ui.showCandidates(arrangeBestMiddle(offer.words))
+        ui.setComposing(true)
+        deletedGlide = offer
+    }
+
+    /**
+     * The word picked from a deleted glide's next readings goes where the glide was, with the space the glide had
+     * after it: the stroke meant it (a correction), and it is learned as picked.
+     */
+    private fun pickAfterDelete(ic: InputConnection, gone: DeletedGlide, i: Int) {
+        val chosen = gone.words[i]
+        val context = learningContext(ic)
+        ic.commitText(chosen + gone.after, 1)
+        glides.pickedAfterDelete(chosen)
+        dictionaryInUse?.let { learner.correction(gone.glided.stroke, gone.wordIndices[i], it) }
+        learnAs(chosen, context)
+        lastOwnTail = chosen + gone.after
+        clearCandidates()
+        if (gone.after.isNotEmpty()) {
+            lastActionWasSpace = true
             rememberSpaceTail(ic)
             lastSpaceTime = clock()
             showPredictions(ic)
@@ -1801,6 +1918,7 @@ class TextInputController(
         if (result.words.isEmpty()) return
         val ic = connection() ?: return
         dictionaryInUse = dictionary
+        deletedGlide = null
         val previousGlide = lastGlide
         identifiers.refresh(ic)
         lastAutocorrect = null
@@ -1839,6 +1957,8 @@ class TextInputController(
             }
         }
         val fresh = newWords(result, dictionary, capitalize, previousOf(ic.getTextBeforeCursor(CONTEXT_CHARS, 0) ?: ""), durationMs)
+        // An address's domain glided after its @ is written in lowercase, not as a name ("gmail", not "Gmail").
+        if (ic.getTextBeforeCursor(1, 0)?.firstOrNull() == '@' && afterAddressName(ic)) fresh.forEach { it.text = it.text.lowercase() }
         // Gliding in front of a word keeps them apart; a dip into the space bar adds one anyway. Letters the app
         // completed after the last glide are about to go, so no space is kept for them.
         val after = if (trailingSpace || (needsTrailingSpace(ic) && !appCompletedAfterGlide(ic))) " " else ""
@@ -1927,6 +2047,8 @@ class TextInputController(
         if (field.isUrl && before[0] in URL_JOINERS) return false
         // After a dotted name's full stop ("test.neat.") the glide is its next part.
         if (before[0] == '.' && afterDottedName(ic)) return false
+        // After an address's @ ("first.last@") the glide is its domain.
+        if (before[0] == '@' && afterAddressName(ic)) return false
         return !GlideText.atWordStart(before, 1)
     }
 
@@ -1949,15 +2071,16 @@ class TextInputController(
     /**
      * A full stop typed straight onto a glided word that was split off after a full stop ("test. Neat" then "."):
      * the two are parts of a dotted name, a host name like "test.neat.fish", so they go back together with this
-     * full stop after them. Backspace right after a split did this before; a second full stop now does it too.
+     * full stop after them. Backspace right after a split did this before; a second full stop now does it too,
+     * and an @ ([mark]): "First. Last" then "@" is the start of an address, "First.last@".
      */
-    private fun joinAtSecondFullStop(ic: InputConnection, glide: GlideCommit?): Boolean {
+    private fun joinAtSecondFullStop(ic: InputConnection, glide: GlideCommit?, mark: String = "."): Boolean {
         val (tail, joined) = glide?.dotSplit ?: return false
         val before = ic.getTextBeforeCursor(tail.length + 1, 0)?.toString() ?: return false
         if (!before.endsWith(tail) || (before.length > tail.length && !before[0].isWhitespace())) return false
         ic.beginBatchEdit()
         ic.deleteSurroundingText(tail.length, 0)
-        ic.commitText("$joined.", 1)
+        ic.commitText("$joined$mark", 1)
         ic.endBatchEdit()
         return true
     }
@@ -1971,6 +2094,13 @@ class TextInputController(
         if (!token.endsWith(".")) return false
         val parts = token.dropLast(1).split('.')
         return parts.size >= 2 && parts.all { p -> p.length >= 2 && p.all { it.isLetterOrDigit() || it == '-' } }
+    }
+
+    /** Whether the text before the cursor ends in an address's name and its @ ("first.last@", not a lone "@"). */
+    private fun afterAddressName(ic: InputConnection): Boolean {
+        val token = ic.getTextBeforeCursor(2 * MAX_WORD, 0)?.takeLastWhile { !it.isWhitespace() }?.toString() ?: return false
+        if (token.length < 2 || !token.endsWith("@")) return false
+        return token.dropLast(1).all { it.isLetterOrDigit() || it in ".-_+" }
     }
 
     /** A space after the glide when a word follows the cursor directly. */

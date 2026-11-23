@@ -168,6 +168,25 @@ class PickThenPunctuationTest {
     }
 
     @Test
+    fun anAddressTypedInAPlainFieldKeepsItsFullStop() {
+        // The owner's report (22 Nov): in a field that starts sentences with a capital, "First.last@" became
+        // "First. Last@": the @ after the word says the full stop was part of an address.
+        val caps = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        reset(caps)
+        type("First.last@example.com ")
+        assertEquals("First.last@example.com ", ic.toString())
+        reset(caps)
+        type("hello.world@example.org ")
+        assertEquals("hello.world@example.org ", ic.toString())
+        // The @ is on the symbols: switching to them leaves the word as typed, before the @ is seen.
+        reset(caps)
+        type("First.last")
+        controller.finishComposing()
+        type("@gmail.com ")
+        assertEquals("First.last@example.com ", ic.toString())
+    }
+
+    @Test
     fun backspaceRightAfterTakesTheFullStopsSpaceBack() {
         type("hello.world ")
         controller.backspace()
@@ -238,6 +257,20 @@ class PickThenPunctuationTest {
         assertEquals("test.neat.", ic.toString())
         glide("fish")
         assertEquals("test.neat.fish", ic.toString().trimEnd())
+    }
+
+    @Test
+    fun anAtTypedOntoAGlidedPartJoinsItBackIntoAnAddress() {
+        // The owner's report (22 Nov): "First." then a glided "last" then "@" stayed "First. Last@".
+        type("First.")
+        glide("last", capitalize = true)
+        assertEquals("First. Last", ic.toString().trimEnd())
+        type("@")
+        assertEquals("First.last@", ic.toString())
+        // The domain glided after the @ goes straight on, and its ending typed after it.
+        glide("gmail")
+        type(".com ")
+        assertEquals("First.last@example.com ", ic.toString())
     }
 
     @Test

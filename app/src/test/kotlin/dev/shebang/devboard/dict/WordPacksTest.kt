@@ -31,6 +31,22 @@ class WordPacksTest {
     }
 
     @Test
+    fun aPacksCapitalsBeatTheRegularListsOtherCapitals() {
+        // The owner's report (6 Nov): "os" kept coming out "Os" (osmium, tier 35) though the computer pack has "OS".
+        val computer = BuiltInWords.with(WordPacks.COMPUTER)
+        assertEquals("OS", computer.words[computer.indexOf("os")])
+        assertFalse("Os" in computer.words)
+        val s = Suggester(computer)
+        assertEquals("OS", s.suggest("os", 3).first().word)
+        // A lowercase word keeps its place: "ram" is still the animal, "RAM" a spelling after it.
+        assertEquals("ram", computer.words[computer.indexOf("ram")])
+        assertTrue("RAM" in computer.words)
+        // With the pack off the regular list is as it was.
+        val regular = BuiltInWords.with()
+        assertEquals("Os", regular.words[regular.indexOf("os")])
+    }
+
+    @Test
     fun turningAPackOffTakesOnlyItsWords() {
         val regular = BuiltInWords.with()
         assertFalse(regular.contains("sudo"))

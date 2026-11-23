@@ -1,5 +1,6 @@
 package dev.shebang.devboard.ime
 
+import dev.shebang.devboard.dict.BlockedWords
 import dev.shebang.devboard.dict.NgramData
 import dev.shebang.devboard.dict.NgramModel
 import dev.shebang.devboard.dict.NgramModelTest
@@ -218,6 +219,23 @@ class PersonalLearningTest {
         assertTrue(bundle.dictionary.indexOfLower("zorblax") >= 0)
         assertTrue(bundle.dictionary.indexOfLower("x2") < 0)
         assertEquals(1, bundle.systemWords)
+    }
+
+    @Test
+    fun aBlockedWordIsGoneWhicheverListItComesFrom() {
+        // Harmless stand-ins for the blocked words: a built-in word and one only learned.
+        val blocked = BlockedWords(setOf(BlockedWords.hash("toolbox"), BlockedWords.hash("zorblax")))
+        val p = PersonalWords(null)
+        repeat(3) {
+            p.learn("toolbox", null, false, inDictionary)
+            p.learn("Zorblax", null, false, inDictionary)
+        }
+        val bundle = LanguageBuilder.build(dictionary, data, p.snapshot(), emptyList(), p.vocabularyVersion, p.countsVersion, blocked = blocked)
+        assertTrue(bundle.dictionary.indexOfLower("toolbox") < 0)
+        assertTrue(bundle.dictionary.indexOfLower("zorblax") < 0)
+        assertTrue(bundle.suggester.suggest("toolbo", 3).none { it.word == "toolbox" })
+        assertTrue(bundle.dictionary.indexOfLower("toolbar") >= 0)
+        assertEquals(dictionary.size - 1, bundle.dictionary.size)
     }
 
     @Test

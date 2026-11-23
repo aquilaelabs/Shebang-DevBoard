@@ -64,8 +64,8 @@ The apps collect no information from anyone, children included.
 
 ## Changes
 
-Changes to this policy are published in the app and at https://github.com/aquilaelabs/Shebang-DevBoard/blob/main/PRIVACY.md with a new effective date.
+Changes to this policy are published in the app and at https://forge.nuffle.me/aquilae-dev/Shebang-DevBoard/src/branch/main/PRIVACY.md with a new effective date.
 
 ## Contact
 
-Questions about privacy: email aquilaelabs@gmail.com, or open an issue at https://github.com/aquilaelabs/Shebang-DevBoard/issues
+Questions about privacy: email aquilaelabs@gmail.com, or open an issue at https://forge.nuffle.me/aquilae-dev/Shebang-DevBoard/issues
