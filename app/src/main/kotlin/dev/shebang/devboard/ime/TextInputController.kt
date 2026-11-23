@@ -629,7 +629,7 @@ class TextInputController(
         settle()
         lastGlide = null
         if (glideBefore != null || nextWords.offered.isNotEmpty()) clearCandidates()
-        if (text == "." && word.isEmpty() && joinAtSecondFullStop(ic, glideBefore)) return
+        if ((text == "." || text == "@") && word.isEmpty() && joinAtSecondFullStop(ic, glideBefore, text)) return
         if (field.allowsComposing && isWordChar(text)) {
             // A letter right after a glide starts a new word, as a glide right after typing does (when the glide
             // still stands right before the cursor and nothing is selected).
@@ -1309,13 +1309,17 @@ class TextInputController(
         }
     }
 
-    /** Commits the composing word so a KeyEvent or snippet lands after it; drops the target. */
+    /**
+     * Commits the composing word so a KeyEvent or snippet lands after it; drops the target. The word stays as
+     * typed: what comes next is not known yet, so a full stop typed onto the word before is not taken for a
+     * sentence's end ("First.last", then the symbols for its @).
+     */
     fun finishComposing() {
         val ic = connection() ?: return
         dropTarget()
         ownEdit()
         lastAutocorrect = null
-        if (isComposing) endWord(ic, "", correct = false, deferOk = false)
+        if (isComposing) endWord(ic, "", correct = false, deferOk = false, split = false)
         lastGlide = null
         settle()
         clearCandidates()
@@ -1336,7 +1340,7 @@ class TextInputController(
      * [deferOk] the correction is worked out in the background and applied if the word and what follows still
      * stand as typed.
      */
-    private fun endWord(ic: InputConnection, after: String, correct: Boolean, deferOk: Boolean) {
+    private fun endWord(ic: InputConnection, after: String, correct: Boolean, deferOk: Boolean, split: Boolean = true) {
         val typed = word.toString()
         val taps = currentTaps()
         val before = currentContext(ic)
@@ -1363,8 +1367,9 @@ class TextInputController(
         // A full stop typed onto the word before ("hello.world"): a sentence's end unless the two joined are a known
         // name, so the space goes in (and the capital, where the field starts sentences with one); a name like
         // "node.js" stays as typed.
-        // A full stop typed straight onto this word too ("test.neat.") makes the two parts of a dotted name.
-        val lead = if (after != "." && sentenceAfterFullStop(ic, typed)) " " else ""
+        // A full stop typed straight onto this word too ("test.neat.") makes the two parts of a dotted name, and an
+        // @ an address's name ("first.last@").
+        val lead = if (split && after != "." && after != "@" && sentenceAfterFullStop(ic, typed)) " " else ""
         // The pronoun I, but not the "i" of a name joined by punctuation ("n.m.i").
         val pronounCased = !field.noAutocorrect && (lead.isNotEmpty() || !gluedToPrevious(ic, typed))
         if (pronounCased) commit = pronounCase(commit)
@@ -1533,7 +1538,8 @@ class TextInputController(
 
     /**
      * In an email field, offers the remembered addresses that begin with what is being typed (the most used
-     * while nothing is), in place of word suggestions. Call after each edit, and with [edited] false when the
+     * while nothing is), in place of word suggestions; in another text field, once what is typed is shaped
+     * like an address ([EmailOffers.refresh]). Call after each edit, and with [edited] false when the
      * field starts: only what the user typed there is remembered, not an address the field came with.
      */
     fun refreshEmails(edited: Boolean = true) {
@@ -1951,6 +1957,8 @@ class TextInputController(
             }
         }
         val fresh = newWords(result, dictionary, capitalize, previousOf(ic.getTextBeforeCursor(CONTEXT_CHARS, 0) ?: ""), durationMs)
+        // An address's domain glided after its @ is written in lowercase, not as a name ("gmail", not "Gmail").
+        if (ic.getTextBeforeCursor(1, 0)?.firstOrNull() == '@' && afterAddressName(ic)) fresh.forEach { it.text = it.text.lowercase() }
         // Gliding in front of a word keeps them apart; a dip into the space bar adds one anyway. Letters the app
         // completed after the last glide are about to go, so no space is kept for them.
         val after = if (trailingSpace || (needsTrailingSpace(ic) && !appCompletedAfterGlide(ic))) " " else ""
@@ -2039,6 +2047,8 @@ class TextInputController(
         if (field.isUrl && before[0] in URL_JOINERS) return false
         // After a dotted name's full stop ("test.neat.") the glide is its next part.
         if (before[0] == '.' && afterDottedName(ic)) return false
+        // After an address's @ ("first.last@") the glide is its domain.
+        if (before[0] == '@' && afterAddressName(ic)) return false
         return !GlideText.atWordStart(before, 1)
     }
 
@@ -2061,15 +2071,16 @@ class TextInputController(
     /**
      * A full stop typed straight onto a glided word that was split off after a full stop ("test. Neat" then "."):
      * the two are parts of a dotted name, a host name like "test.neat.fish", so they go back together with this
-     * full stop after them. Backspace right after a split did this before; a second full stop now does it too.
+     * full stop after them. Backspace right after a split did this before; a second full stop now does it too,
+     * and an @ ([mark]): "First. Last" then "@" is the start of an address, "First.last@".
      */
-    private fun joinAtSecondFullStop(ic: InputConnection, glide: GlideCommit?): Boolean {
+    private fun joinAtSecondFullStop(ic: InputConnection, glide: GlideCommit?, mark: String = "."): Boolean {
         val (tail, joined) = glide?.dotSplit ?: return false
         val before = ic.getTextBeforeCursor(tail.length + 1, 0)?.toString() ?: return false
         if (!before.endsWith(tail) || (before.length > tail.length && !before[0].isWhitespace())) return false
         ic.beginBatchEdit()
         ic.deleteSurroundingText(tail.length, 0)
-        ic.commitText("$joined.", 1)
+        ic.commitText("$joined$mark", 1)
         ic.endBatchEdit()
         return true
     }
@@ -2083,6 +2094,13 @@ class TextInputController(
         if (!token.endsWith(".")) return false
         val parts = token.dropLast(1).split('.')
         return parts.size >= 2 && parts.all { p -> p.length >= 2 && p.all { it.isLetterOrDigit() || it == '-' } }
+    }
+
+    /** Whether the text before the cursor ends in an address's name and its @ ("first.last@", not a lone "@"). */
+    private fun afterAddressName(ic: InputConnection): Boolean {
+        val token = ic.getTextBeforeCursor(2 * MAX_WORD, 0)?.takeLastWhile { !it.isWhitespace() }?.toString() ?: return false
+        if (token.length < 2 || !token.endsWith("@")) return false
+        return token.dropLast(1).all { it.isLetterOrDigit() || it in ".-_+" }
     }
 
     /** A space after the glide when a word follows the cursor directly. */
