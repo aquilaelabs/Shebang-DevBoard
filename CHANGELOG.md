@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- The clipboard panel has an Enter key in its bottom-right corner, as on the keyboard, so you can paste and send without going back to the keys (fdaf9eb)
+
 ### Fixed
 
 - Typing or gliding "os" writes OS, as the computer pack has it, instead of Os (ae2c738)
