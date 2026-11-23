@@ -5,6 +5,7 @@
 ### Fixed
 
 - Typing or gliding "os" writes OS, as the computer pack has it, instead of Os (ae2c738)
+- Typing an email address in an ordinary text field keeps it whole: no space after its full stop, even when you switch to the symbols for the @, and your remembered addresses are offered as you type it (9fb6e1b)
 
 ## 0.6.6: 2026-10-21
 
