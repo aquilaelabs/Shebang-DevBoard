@@ -6,6 +6,10 @@
 
 - The emoji panel has Enter in its bottom-right corner too, like the clipboard panel and the keys (e42823d)
 
+### Fixed
+
+- A word glided after a full stop now joins back into the address when you switch to the symbols for its @ (it stayed "First. Last@"), and switching to the symbols or emoji right after a sentence typed without its space ("soon.Love") splits it into two sentences again; web terminals no longer offer remembered addresses (1e42402)
+
 ## 0.6.7: 2026-11-23
 
 ### Changed
