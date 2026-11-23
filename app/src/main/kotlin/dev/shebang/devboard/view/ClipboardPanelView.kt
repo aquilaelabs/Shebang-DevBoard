@@ -8,7 +8,9 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.annotation.StringRes
 import dev.shebang.devboard.ime.ClipboardHistory
+import dev.shebang.devboard.ime.EnterKind
 import dev.shebang.devboard.R
 
 /**
@@ -33,7 +35,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
     private val header = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private val list = LinearLayout(context).apply { orientation = VERTICAL }
     private val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER }
-    private val bottom = LinearLayout(context).apply { orientation = HORIZONTAL }
+    private val bottom = PanelKeyRow(context) { listener }
     private var items: List<ClipboardHistory.Item> = emptyList()
 
     init {
@@ -49,25 +51,11 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         setBackgroundColor(t.background)
         buildHeader()
         rebuild()
-        fillBottom()
+        bottom.setTheme(t)
     }
-
-    /** What Enter does in the field, shown by its glyph as on the keys ([setEnter]). */
-    private var enterKind = dev.shebang.devboard.ime.EnterKind.RETURN
-    private var enterSpoken = R.string.key_enter
 
     /** The field's Enter: the bottom-right key does what the keyboard's Enter does there. */
-    fun setEnter(kind: dev.shebang.devboard.ime.EnterKind, spoken: Int) {
-        if (kind == enterKind && spoken == enterSpoken) return
-        enterKind = kind
-        enterSpoken = spoken
-        fillBottom()
-    }
-
-    private fun fillBottom() {
-        val t = theme ?: return
-        PanelKeys.fill(bottom, t, enterKind, enterSpoken) { listener }
-    }
+    fun setEnter(kind: EnterKind, @StringRes spoken: Int) = bottom.setEnter(kind, spoken)
 
     /** Shows [items] (newest first, pinned first) from the top. */
     fun show(items: List<ClipboardHistory.Item>) {

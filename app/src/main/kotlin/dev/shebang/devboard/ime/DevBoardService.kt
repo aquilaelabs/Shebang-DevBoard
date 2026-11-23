@@ -518,7 +518,7 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         RecentFields.record(info, field)
         text.startInput(field)
         keyboard?.enterKind = field.enterKind
-        clipPanel?.setEnter(field.enterKind, field.enterSpoken)
+        panelsEnter()
         keyboard?.enterSpoken = field.enterSpoken
         val app = info?.packageName.orEmpty()
         if (app != currentApp) {
@@ -1124,11 +1124,18 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         updateSettings { it.copy(oneHanded = false) }
     }
 
+    /** The panels' Enter does what the keyboard's does in this field, and wears its glyph. */
+    private fun panelsEnter() {
+        emojiPanel?.setEnter(field.enterKind, field.enterSpoken)
+        clipPanel?.setEnter(field.enterKind, field.enterSpoken)
+    }
+
     /** The emoji panel in place of the keys, the keyboard's height; the list is read once, off the main thread. */
     private fun openEmoji() {
         val k = keyboard ?: return
         val e = emojiPanel ?: return
         text.finishComposing()
+        panelsEnter()
         loadEmoji(e)
         val height = keysHeight()
         clipPanel?.visibility = View.GONE
@@ -1163,7 +1170,7 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         val k = keyboard ?: return
         val cp = clipPanel ?: return
         text.finishComposing()
-        cp.setEnter(field.enterKind, field.enterSpoken)
+        panelsEnter()
         val height = keysHeight()
         emojiPanel?.visibility = View.GONE
         cp.layoutParams = cp.layoutParams.apply { this.height = height }
