@@ -14,7 +14,7 @@ import dev.shebang.devboard.R
 /**
  * The clipboard panel: shown in place of the keys when the terminal bar's Clipboard item is tapped. The text
  * copied lately, newest first and pinned first: tap a copy to paste it, pin it to keep it, or remove it;
- * Clear forgets everything not pinned. The ABC, space and backspace row along the bottom.
+ * Clear forgets everything not pinned. The ABC, space, backspace and Enter row along the bottom.
  */
 class ClipboardPanelView(context: Context) : LinearLayout(context) {
 
@@ -49,7 +49,24 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         setBackgroundColor(t.background)
         buildHeader()
         rebuild()
-        PanelKeys.fill(bottom, t) { listener }
+        fillBottom()
+    }
+
+    /** What Enter does in the field, shown by its glyph as on the keys ([setEnter]). */
+    private var enterKind = dev.shebang.devboard.ime.EnterKind.RETURN
+    private var enterSpoken = R.string.key_enter
+
+    /** The field's Enter: the bottom-right key does what the keyboard's Enter does there. */
+    fun setEnter(kind: dev.shebang.devboard.ime.EnterKind, spoken: Int) {
+        if (kind == enterKind && spoken == enterSpoken) return
+        enterKind = kind
+        enterSpoken = spoken
+        fillBottom()
+    }
+
+    private fun fillBottom() {
+        val t = theme ?: return
+        PanelKeys.fill(bottom, t, enterKind, enterSpoken) { listener }
     }
 
     /** Shows [items] (newest first, pinned first) from the top. */

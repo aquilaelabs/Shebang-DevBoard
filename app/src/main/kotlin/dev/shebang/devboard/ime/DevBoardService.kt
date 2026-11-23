@@ -518,6 +518,7 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         RecentFields.record(info, field)
         text.startInput(field)
         keyboard?.enterKind = field.enterKind
+        clipPanel?.setEnter(field.enterKind, field.enterSpoken)
         keyboard?.enterSpoken = field.enterSpoken
         val app = info?.packageName.orEmpty()
         if (app != currentApp) {
@@ -1162,6 +1163,7 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         val k = keyboard ?: return
         val cp = clipPanel ?: return
         text.finishComposing()
+        cp.setEnter(field.enterKind, field.enterSpoken)
         val height = keysHeight()
         emojiPanel?.visibility = View.GONE
         cp.layoutParams = cp.layoutParams.apply { this.height = height }
@@ -1276,6 +1278,13 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         // One buzz per hold, as on the keyboard: the repeats only click.
         if (first) feedback.keyPress(KeyAction.BACKSPACE) else feedback.keyRepeat(KeyAction.BACKSPACE)
         text.backspace()
+        afterEdit()
+    }
+
+    override fun onPanelEnter() {
+        feedback.keyPress(KeyAction.ENTER)
+        if (sendWithStickyModifiers(KeyEvent.KEYCODE_ENTER)) return
+        text.enter()
         afterEdit()
     }
 

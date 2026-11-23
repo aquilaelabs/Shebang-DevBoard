@@ -19,14 +19,21 @@ interface PanelKeyListener {
     /** [first]: the press itself, not a repeat while held. */
     fun onPanelBackspace(first: Boolean)
     fun onPanelClose()
+    /** Enter, on a panel whose row has it (the clipboard's). */
+    fun onPanelEnter() = Unit
 }
 
-/** The bottom row every panel shares: ABC (back to the keys), space with its cursor mark, and backspace. */
+/**
+ * The bottom row every panel shares: ABC (back to the keys), space with its cursor mark, and backspace; with
+ * [fill]'s enter, Enter after them in the bottom-right corner, where it is on the keys (the clipboard's: a paste
+ * is often followed by Send).
+ */
 object PanelKeys {
     private const val REPEAT_DELAY_MS = 400L
     private const val REPEAT_MS = 60L
 
-    fun fill(row: LinearLayout, theme: KeyboardTheme, listener: () -> PanelKeyListener?) {
+    /** [enter]: the glyph for what Enter does in this field, or null for a row without Enter. */
+    fun fill(row: LinearLayout, theme: KeyboardTheme, enter: dev.shebang.devboard.ime.EnterKind? = null, enterSpoken: Int = R.string.key_enter, listener: () -> PanelKeyListener?) {
         val context = row.context
         val density = context.resources.displayMetrics.density
         row.removeAllViews()
@@ -50,7 +57,7 @@ object PanelKeys {
             contentDescription = context.getString(R.string.panel_back)
             setOnClickListener { listener()?.onPanelClose() }
         }
-        key("—", 5f, false).apply {
+        key("—", if (enter != null) 3.5f else 5f, false).apply {
             setTextColor(theme.keyTextSecondary)
             contentDescription = context.getString(R.string.key_space)
             setOnClickListener { listener()?.onPanelSpace() }
@@ -59,6 +66,17 @@ object PanelKeys {
             background = LayerDrawable(arrayOf(background, IconDrawable(KeyIcons.backspace, theme.keyText, 22 * density)))
             contentDescription = context.getString(R.string.key_delete)
             repeatWhileHeld(this) { first -> listener()?.onPanelBackspace(first) }
+        }
+        if (enter != null) key("", 1.5f, true).apply {
+            background = LayerDrawable(arrayOf(
+                GradientDrawable().apply {
+                    setColor(theme.accent)
+                    cornerRadius = 8 * density
+                },
+                IconDrawable(KeyIcons.enterFor(enter), theme.onAccent, 22 * density),
+            ))
+            contentDescription = context.getString(enterSpoken)
+            setOnClickListener { listener()?.onPanelEnter() }
         }
     }
 
