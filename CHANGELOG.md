@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The emoji panel has Enter in its bottom-right corner too, like the clipboard panel and the keys (e42823d)
+
 ## 0.6.7: 2026-11-23
 
 ### Changed
