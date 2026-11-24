@@ -1648,12 +1648,13 @@ class TextInputController(
         val taps = currentTaps()
         val ic = connection()
         val context = ic?.let { currentContext(it) }
-        // Whether space would autocorrect this word, as endWord decides it (the text check is done here,
-        // on the main thread).
+        // Whether space would autocorrect this word, as endWord decides it. Whether the word stands elsewhere in
+        // the text (a name the user means) is asked only once a correction is found (below): it reads thousands of
+        // characters each side of the cursor, and asked at every letter it cost two of a busy app's slow reads
+        // per letter (R45).
         val correctable = settings.autocorrect && field.allowsComposing && !field.noAutocorrect && !reopenedUnchanged &&
             !corrections.isKeptAsTyped(typed) && !looksLikeCode(typed) && !startsAnIdentifier(typed) &&
-            (ic == null || (!gluedToPrevious(ic, typed) && !capitalisedOnPurpose(ic, typed))) &&
-            (ic == null || !appearsInText(ic, typed))
+            (ic == null || (!gluedToPrevious(ic, typed) && !capitalisedOnPurpose(ic, typed)))
         background.execute {
             // Typed past already (a quick typist outruns the search): only the newest word's is worth working out.
             if (gen != suggestGeneration) return@execute
@@ -1663,7 +1664,7 @@ class TextInputController(
                 if (gen != suggestGeneration || !isComposing) return@postToMain
                 candidates = result
                 candidatesFor = typed
-                if (fix != null) {
+                if (fix != null && connection()?.let { appearsInText(it, typed) } != true) {
                     val other = otherSuggestion(typed, fix, result)
                     ui.showCorrection(typed, fix, other)
                     return@postToMain
