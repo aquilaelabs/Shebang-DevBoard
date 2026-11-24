@@ -5,10 +5,36 @@
 ### Changed
 
 - The emoji panel has Enter in its bottom-right corner too, like the clipboard panel and the keys (e42823d)
+- The emoji and clipboard panels' bottom-row keys look and press like the keyboard's keys (8b548cf)
 
 ### Fixed
 
 - A word glided after a full stop now joins back into the address when you switch to the symbols for its @ (it stayed "First. Last@"), and switching to the symbols or emoji right after a sentence typed without its space ("soon.Love") splits it into two sentences again; web terminals no longer offer remembered addresses (1e42402)
+- Typing a word offers the commonest words: after "t" the strip suggests "the" and "to" rather than "take" and "talk", after "co" "could" and "come" (f5b2ba8)
+- Ordinals stay as typed: "2nd", "3rd" and "4th" are no longer corrected to "2and", "3red" and "4the" (fbad307)
+- A word glided right after the strip suggested next words keeps its alternatives on the strip, so it can still be swapped (5e4026c)
+- Backspace undoes the last autocorrect only where it happened: after you move the cursor elsewhere it no longer changes an earlier word (c93140b)
+- In a web terminal, gliding with the cursor inside a word adds a word instead of replacing the one already sent (c513987)
+- Deleting words by swiping from backspace or holding it works right after a word typed straight onto a full stop, and in a field you have just moved to (3a3a76e, dee9d07)
+- Tidy dictation keeps apologies: "I'm sorry, I can't make it." is no longer cut to "I can't make it." (4fcf061)
+- Tapping the dictation status line ("Listening — tap the mic to stop") no longer writes it into your text (88a2636)
+- When the phone's storage is full the keyboard no longer crashes as it hides; what it learned is saved once there is room (378cc77)
+- Deleting typed words no longer counts the glided word before them as a deleted glide in the diagnostics export (0fda3fe)
+- Words with accents, such as café, cliché and Bogotá, can be glided (9891593)
+- The setup and settings screens stop checking the keyboard's status once you leave them (ff11f0e)
+- A second finger during a cursor drag along the space bar no longer types a space (205ea3b)
+- With shift on, letter keys show their capital accent as the hint (Á on A), and ß shifts to ẞ (1ecb127)
+- The settings app no longer asks Google Play services for an emoji font (0dfc6a3)
+- Shebang Voice carries the licence notices of the speech engine and model it ships (1bfd018)
+- Long-pressing the full stop shows all its symbols, in two rows, so @, #, $, %, &, * and / can be chosen; they ran off the screen (400dd0a)
+- Words dictated just before you moved to another field or app no longer arrive there after you have moved (fa8a91a)
+- Shebang Voice no longer crashes when the keyboard hides while it is listening, and says so when its speech model cannot be loaded instead of crashing (fa8a91a)
+- In apps that refresh their text box as you type, caps lock and a held Ctrl or Alt stay on, and a key you are already pressing is not lost (5418433)
+
+### Security
+
+- On Android 8 to 12, copies a password manager marks as sensitive are no longer kept in the clipboard history or shown on the paste chip; they were kept for 24 hours, or until removed if pinned, so remove any you pinned (06573a2)
+- The keyboard uses Shebang Voice only when it is signed with the same key as the keyboard; any app installed under Voice's name could otherwise have typed into your fields (fa8a91a)
 
 ## 0.6.7: 2026-11-23
 
