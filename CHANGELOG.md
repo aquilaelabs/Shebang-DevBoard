@@ -6,6 +6,7 @@
 
 - The emoji panel has Enter in its bottom-right corner too, like the clipboard panel and the keys (e42823d)
 - The emoji and clipboard panels' bottom-row keys look and press like the keyboard's keys (8b548cf)
+- Typing waits less on apps that are slow to answer the keyboard: the text around the cursor is read only when a correction is in sight, not at every letter (06097fe)
 
 ### Fixed
 
