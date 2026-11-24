@@ -53,23 +53,35 @@ class Suggester(
      * @param context the two words before, when known: candidates then rank by how likely they are there.
      */
     fun suggest(typed: String, limit: Int = 3, taps: SlipCost.Taps? = null, context: Context? = null): List<Suggestion> {
-        if (typed.isEmpty()) return emptyList()
+        if (typed.isEmpty() || limit <= 0) return emptyList()
         val lower = typed.lowercase()
         val out = ArrayList<Suggestion>(limit * 4)
 
-        // 1. Prefix completions, weighted by frequency and mildly by closeness in length.
+        // 1. Prefix completions, weighted by frequency and mildly by closeness in length: every word that starts
+        // with the typed letters is scored (the range is in alphabetical order, so stopping early skipped "the"
+        // after "t", B33), keeping the best [limit] in place, best first, without an object per word.
         val range = dict.prefixRange(lower)
         if (!range.isEmpty()) {
-            val take = min(range.last - range.first + 1, 400)
-            val scored = ArrayList<Suggestion>(take)
-            for (i in range.first until range.first + take) {
+            val bestIndex = IntArray(limit) { -1 }
+            val bestScore = DoubleArray(limit) { Double.NEGATIVE_INFINITY }
+            for (i in range) {
                 val extra = dict.lower[i].length - lower.length
-                val exact = extra == 0
-                val score = weight(i, context) * (if (exact) 3.0 else 1.0 / (1.0 + 0.35 * extra))
-                scored.add(Suggestion(matchCase(typed, dict.words[i]), score, false))
+                val score = weight(i, context) * (if (extra == 0) 3.0 else 1.0 / (1.0 + 0.35 * extra))
+                if (score <= bestScore[limit - 1]) continue
+                // Ties keep the earlier word ahead, as a stable sort would.
+                var j = limit - 1
+                while (j > 0 && bestScore[j - 1] < score) {
+                    bestScore[j] = bestScore[j - 1]
+                    bestIndex[j] = bestIndex[j - 1]
+                    j--
+                }
+                bestScore[j] = score
+                bestIndex[j] = i
             }
-            scored.sortByDescending { it.score }
-            out.addAll(scored.take(limit))
+            for (k in 0 until limit) {
+                val i = bestIndex[k]
+                if (i >= 0) out.add(Suggestion(matchCase(typed, dict.words[i]), bestScore[k], false))
+            }
         }
 
         // 2. Corrections: words within a small edit distance whose length is close to the typed length. Also when
