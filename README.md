@@ -59,12 +59,12 @@ All taken from the 0.5.4 release build on Android 16.
 ## Build and install
 
 Requirements: JDK 17+ (21 used here), Android SDK with platform 37 and build-tools 36, and for Shebang Voice
-NDK 29.0.14206865 and CMake 4.1.2 (CI installs exactly these). Gradle is fetched by the wrapper.
+NDK 29.0.14206865 and CMake 4.1.2 (the versions `.github/workflows` pins). Gradle is fetched by the wrapper.
 
 ```sh
 tools/fetch_voice_model.sh             # Shebang Voice's speech model (57 MB, not in git); its build needs it
-./gradlew assembleDebug test lint      # what CI runs (.github/workflows/android.yml)
-./gradlew :app:connectedDebugAndroidTest   # the keyboard in real fields, on an emulator; CI's device-tests job runs it too
+./gradlew assembleDebug test lint      # the check before every push: CI is local while the project is on forge.nuffle.me
+./gradlew :app:connectedDebugAndroidTest   # the keyboard in real fields, on an emulator
 ./gradlew installDebug                 # install on the connected device or emulator
 adb shell ime enable dev.shebang.devboard/.ime.DevBoardService
 adb shell ime set dev.shebang.devboard/.ime.DevBoardService
@@ -105,7 +105,7 @@ in `assets/dict/en_next_word.bin` and the glide model in `assets/glide/glide_mod
 - [Logo](docs/logo/): the Shebang mark as an app icon (SVG, and a 512 px PNG for app stores), on light
   backgrounds and in one colour; `tools/shebang_mark.py` draws it.
 - [Privacy policy](PRIVACY.md) and [credits](THIRD_PARTY_NOTICES.md).
-- The [wiki](https://github.com/aquilaelabs/Shebang-DevBoard/wiki) is the guide for people using the keyboard.
+- The [wiki](https://forge.nuffle.me/aquilae-dev/Shebang-DevBoard/wiki) is the guide for people using the keyboard.
 
 ## Shebang Voice (add-on)
 
@@ -126,9 +126,9 @@ More in [docs/voice.md](docs/voice.md).
 Settings > About shows the version, the licence, the credits and the privacy policy (`LICENSE`,
 `THIRD_PARTY_NOTICES.md` and `PRIVACY.md`, copied into the app's assets at build time by the `copyAboutDocs`
 task, so the app always carries the same text as the repository; `PRIVACY.md` is also the policy's public
-address for app stores), and links to the source on GitHub. There is no Check for updates (the owner's
+address for app stores), and links to the source on forge.nuffle.me. There is no Check for updates (the owner's
 decision, with Google Play in view: Play allows updates only through Play); a newer release is installed from
-the GitHub releases page or, once it is there, from Play. The app does not download or install anything
+the [releases page](https://forge.nuffle.me/aquilae-dev/Shebang-DevBoard/releases) or, once it is there, from Play. The app does not download or install anything
 itself: that would need network access and the install-packages
 permission, which together are what Android's malware scanning looks for in a keyboard. Installing a newer
 APK over the old one updates it in place, keeping settings and learned words, as long as both were signed
