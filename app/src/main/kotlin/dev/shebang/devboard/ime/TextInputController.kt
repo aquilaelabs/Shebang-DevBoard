@@ -1206,7 +1206,7 @@ class TextInputController(
         val ic = connection() ?: return
         if (deleteAnchor < 0) {
             dropTarget()
-            if (isComposing) endWord(ic, "", correct = false, deferOk = false)
+            if (isComposing) endWord(ic, "", correct = false, deferOk = false, splitAtFullStop = false)
             lastGlide = null
             lastAutocorrect = null
             // The last glide stays unsettled: its words may be about to go ([deleteWords]).
@@ -1269,7 +1269,7 @@ class TextInputController(
             return
         }
         // No preview (the cursor position was not known): delete the words before the cursor.
-        if (isComposing) endWord(ic, "", correct = false, deferOk = false)
+        if (isComposing) endWord(ic, "", correct = false, deferOk = false, splitAtFullStop = false)
         val before = ic.getTextBeforeCursor(DELETE_CHARS, 0)?.toString() ?: return
         val offs = wordOffsets(before)
         deleteBefore(ic, offs[n.coerceIn(0, offs.size - 1)])
@@ -1365,7 +1365,11 @@ class TextInputController(
      * [deferOk] the correction is worked out in the background and applied if the word and what follows still
      * stand as typed.
      */
-    private fun endWord(ic: InputConnection, after: String, correct: Boolean, deferOk: Boolean) {
+    /**
+     * [splitAtFullStop]: a full stop typed onto the word before may start a sentence here ([fullStopSplit]); off
+     * where the word is about to be deleted, whose length the delete has already measured (B47).
+     */
+    private fun endWord(ic: InputConnection, after: String, correct: Boolean, deferOk: Boolean, splitAtFullStop: Boolean = true) {
         val typed = word.toString()
         val taps = currentTaps()
         val before = currentContext(ic)
@@ -1394,7 +1398,7 @@ class TextInputController(
         // "node.js" stays as typed.
         // A full stop typed straight onto this word too ("test.neat.") makes the two parts of a dotted name, and an
         // @ an address's name ("first.last@").
-        val splitFrom = if (after != "." && after != "@") fullStopSplit(ic, typed) else null
+        val splitFrom = if (splitAtFullStop && after != "." && after != "@") fullStopSplit(ic, typed) else null
         val lead = if (splitFrom != null) " " else ""
         // The pronoun I, but not the "i" of a name joined by punctuation ("n.m.i").
         val pronounCased = !field.noAutocorrect && (lead.isNotEmpty() || !gluedToPrevious(ic, typed))

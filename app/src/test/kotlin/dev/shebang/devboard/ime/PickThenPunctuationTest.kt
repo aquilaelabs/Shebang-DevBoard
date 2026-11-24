@@ -199,6 +199,23 @@ class PickThenPunctuationTest {
     }
 
     @Test
+    fun deletingAWordTypedStraightAfterAFullStopTakesJustThatWord() {
+        // B47: ending the word for the delete split it off as a sentence ("see you. Tomorrow"), a character
+        // longer than the delete had measured: the swipe deleted nothing and moved the cursor; holding backspace
+        // left "see you. ".
+        type("see you.tomorrow")
+        report()
+        controller.previewDeleteWords(1)
+        controller.deleteWords(1)
+        assertEquals("see you.", ic.toString())
+        assertEquals(ic.text.length, ic.cursor)
+        reset()
+        type("see you.tomorrow")
+        controller.backspaceWord()
+        assertEquals("see you.", ic.toString())
+    }
+
+    @Test
     fun ordinalsAreNotCorrected() {
         // B39: the letters after a digit were a word of their own to autocorrect: "2nd" became "2and".
         for (text in listOf("2nd ", "4th ", "3rd ", "21st ", "on the 2nd floor ", "at 10am ")) {
