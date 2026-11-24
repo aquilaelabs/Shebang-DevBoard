@@ -540,11 +540,18 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
             if (languageLoader.packsVersion != languageLoader.packs.version) languageLoader.reloadBase()
             else if (it.vocabularyVersion != personal.vocabularyVersion || it.removedVersion != languageLoader.removedWords.version) languageLoader.rebuild()
         }
-        modifiers.clearAll()
-        strip?.bar?.updateModifiers(modifiers)
-        keyboard?.setShift(ShiftState.OFF, notify = false)
-        autoShifted = false
-        rebuildGeometry()
+        // A field restarted in place with the same keys (an app re-describing its box as the user types) keeps
+        // caps lock, the sticky modifiers and a key or glide under way: resetting them turned caps-locked "NASA"
+        // into "Nasa" and dropped a fast typist's next key, already down (B51). A new field, or one that now
+        // needs other keys, starts afresh.
+        val sameKeys = restarting && geometry?.let { it.layout === currentLayout() && it.variant == field.variant } == true
+        if (!sameKeys) {
+            modifiers.clearAll()
+            strip?.bar?.updateModifiers(modifiers)
+            keyboard?.setShift(ShiftState.OFF, notify = false)
+            autoShifted = false
+            rebuildGeometry()
+        }
         if (field.allowsComposing) languageLoader.ensureLoading()
         applyPendingBundle()
         updateAutoCaps()
