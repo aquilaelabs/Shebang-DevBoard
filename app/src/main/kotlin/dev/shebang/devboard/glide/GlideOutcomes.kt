@@ -70,8 +70,7 @@ class GlideOutcomes(private val file: File?) {
     fun save() {
         val f = file ?: return
         if (!dirty) return
-        runCatching { JsonFile(f).write(Stored.serializer(), json, Stored(codes.toList(), replaced.toList())) }
-        dirty = false
+        if (JsonFile(f).write(Stored.serializer(), json, Stored(codes.toList(), replaced.toList()))) dirty = false
     }
 
     @Synchronized

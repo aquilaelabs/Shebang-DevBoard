@@ -116,8 +116,8 @@ class PersonalWords(private val file: File?, private val today: () -> Int = { (S
     fun save() {
         val f = file ?: return
         if (!dirty) return
-        write(f, stored())
-        dirty = false
+        // Kept unsaved when the write failed, to try again at the next save.
+        if (write(f, stored())) dirty = false
     }
 
     // ---- Going back to an earlier day ----------------------------------------------------------------
