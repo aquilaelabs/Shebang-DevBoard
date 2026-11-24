@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.8: 2026-11-24
 
 ### Changed
 
