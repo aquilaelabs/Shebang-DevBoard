@@ -38,7 +38,8 @@ class KeyTouch(private val host: Host, private val popup: Popup, private val den
         val isAlternates: Boolean
         fun showPreview(key: Key, label: String)
         fun showAlternates(key: Key, alternates: List<String>)
-        fun updateSelection(x: Float)
+        /** The alternate under the finger at [x],[y]: its column, and its row when the row wraps. */
+        fun updateSelection(x: Float, y: Float)
         fun clearSelection()
         fun selectedAlternate(): String?
         fun dismiss()
@@ -267,7 +268,7 @@ class KeyTouch(private val host: Host, private val popup: Popup, private val den
             val popupBottom = key.top + key.height * POPUP_OVERLAP
             if (y < popupBottom) popupEntered = true
             val onKey = (popupEntered && y > popupBottom + key.height * BACK_ON_KEY) || y > popupOpenY + key.height * BACK_DOWN
-            if (onKey) popup.clearSelection() else popup.updateSelection(x)
+            if (onKey) popup.clearSelection() else popup.updateSelection(x, y)
             return
         }
         val dx = x - pointerDownX[id]
@@ -467,7 +468,7 @@ class KeyTouch(private val host: Host, private val popup: Popup, private val den
                     else -> listOf(key.shiftedLabel) + key.alternates
                 }
                 popup.showAlternates(key, alts)
-                popup.updateSelection(pointerLastX[p])
+                popup.updateSelection(pointerLastX[p], pointerDownY[p])
                 popupOpenY = pointerDownY[p]
                 popupEntered = false
             }

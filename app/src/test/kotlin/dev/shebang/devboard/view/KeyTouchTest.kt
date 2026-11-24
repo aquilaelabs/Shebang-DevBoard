@@ -52,7 +52,7 @@ class KeyTouchTest {
             this.alternates = alternates
             events += "alternates ${alternates.joinToString(" ")}"
         }
-        override fun updateSelection(x: Float) { selected = 0 }
+        override fun updateSelection(x: Float, y: Float) { selected = 0 }
         override fun clearSelection() { selected = -1 }
         override fun selectedAlternate() = alternates?.getOrNull(selected)
         override fun dismiss() {

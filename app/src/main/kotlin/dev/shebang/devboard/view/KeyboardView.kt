@@ -156,7 +156,7 @@ class KeyboardView(context: Context) : View(context) {
             override val isAlternates get() = popup.isAlternates
             override fun showPreview(key: Key, label: String) = popup.showPreview(this@KeyboardView, key, label)
             override fun showAlternates(key: Key, alternates: List<String>) = popup.showAlternates(this@KeyboardView, key, alternates)
-            override fun updateSelection(x: Float) = popup.updateSelection(x)
+            override fun updateSelection(x: Float, y: Float) = popup.updateSelection(x, y)
             override fun clearSelection() = popup.clearSelection()
             override fun selectedAlternate() = popup.selectedAlternate()
             override fun dismiss() = popup.dismiss()
