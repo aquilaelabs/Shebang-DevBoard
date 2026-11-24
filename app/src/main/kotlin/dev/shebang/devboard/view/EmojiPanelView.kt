@@ -15,12 +15,15 @@ import android.widget.BaseAdapter
 import android.widget.GridView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.annotation.StringRes
 import dev.shebang.devboard.R
+import dev.shebang.devboard.ime.EnterKind
 
 /**
  * The emoji panel: shown in place of the keys when the terminal bar's Emoji item is tapped, the same size as
  * the keyboard. Category tabs along the top (Recent first), a scrolling grid of every emoji the phone's font
- * can draw, and ABC, space and backspace along the bottom. Emoji come from Unicode's list (assets/emoji).
+ * can draw, and ABC, space, backspace and Enter along the bottom ([PanelKeyRow]). Emoji come from Unicode's list
+ * (assets/emoji).
  */
 class EmojiPanelView(context: Context) : LinearLayout(context) {
 
@@ -33,7 +36,7 @@ class EmojiPanelView(context: Context) : LinearLayout(context) {
     private var theme: KeyboardTheme? = null
     private val tabs = LinearLayout(context).apply { orientation = HORIZONTAL }
     private val grid = GridView(context)
-    private val bottom = LinearLayout(context).apply { orientation = HORIZONTAL }
+    private val bottom = PanelKeyRow(context) { listener }
 
     /** The groups in order (Recent first) with where each starts in [cells]. */
     private val groupNames = ArrayList<String>()
@@ -74,7 +77,7 @@ class EmojiPanelView(context: Context) : LinearLayout(context) {
             override fun onScroll(view: AbsListView, first: Int, visible: Int, total: Int) = markTab(groupAt(first))
         })
         addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, (48 * density).toInt()))
+        addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, (PanelKeyRow.ROW_DP * density).toInt()))
     }
 
     /** Reads the emoji list once; keeps only what the font can draw. Call off the main thread. */
@@ -115,8 +118,11 @@ class EmojiPanelView(context: Context) : LinearLayout(context) {
         theme = t
         setBackgroundColor(t.background)
         buildTabs()
-        buildBottom()
+        bottom.setTheme(t)
     }
+
+    /** The field's Enter: the bottom-right key does what the keyboard's Enter does there. */
+    fun setEnter(kind: EnterKind, @StringRes spoken: Int) = bottom.setEnter(kind, spoken)
 
     private fun recent(): List<String> = prefs.getString(KEY_RECENT, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
 
@@ -180,11 +186,6 @@ class EmojiPanelView(context: Context) : LinearLayout(context) {
                 cornerRadius = 8 * density
             } else null
         }
-    }
-
-    private fun buildBottom() {
-        val t = theme ?: return
-        PanelKeys.fill(bottom, t) { listener }
     }
 
     companion object {

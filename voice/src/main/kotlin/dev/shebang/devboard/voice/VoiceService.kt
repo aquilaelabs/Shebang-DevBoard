@@ -32,6 +32,11 @@ class VoiceService : Service() {
     private var whisper: Whisper? = null
     private var client: Messenger? = null
     private var session: Session? = null
+    /**
+     * The last session, kept after its recording ended while its last pieces may still be transcribing: a
+     * cancel or the keyboard leaving reaches those too (B34).
+     */
+    private var last: Session? = null
 
     private val incoming = Messenger(object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(msg: Message) {
@@ -43,7 +48,7 @@ class VoiceService : Service() {
             when (msg.what) {
                 VoiceProtocol.START -> start(reply)
                 VoiceProtocol.STOP -> session?.stop(keepText = true)
-                VoiceProtocol.CANCEL -> session?.stop(keepText = false)
+                VoiceProtocol.CANCEL -> cancel()
             }
         }
     })
@@ -51,16 +56,44 @@ class VoiceService : Service() {
     override fun onBind(intent: Intent?): IBinder = incoming.binder
 
     override fun onUnbind(intent: Intent?): Boolean {
-        session?.stop(keepText = false)
+        cancel()
         return false
     }
 
     override fun onDestroy() {
-        session?.stop(keepText = false)
-        transcriber.execute { whisper?.close(); whisper = null }
+        cancel()
+        submit { whisper?.close(); whisper = null }
         transcriber.shutdown()
         super.onDestroy()
     }
+
+    /** Drops what is under way, the last pieces still being written included, and sends the keyboard nothing more. */
+    private fun cancel() {
+        last?.stop(keepText = false)
+        client = null
+    }
+
+    /**
+     * Runs [task] on the transcription thread; nothing once the service is gone. The recording thread can still
+     * hand over a piece, or its idle, just after the keyboard unbound and [onDestroy] shut the executor down, and
+     * the rejection then killed the add-on (B36).
+     */
+    private fun submit(task: () -> Unit) {
+        try {
+            transcriber.execute { task() }
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            Log.i(TAG, "add-on stopping: work dropped")
+        }
+    }
+
+    /**
+     * The speech model, loaded on the transcription thread; null when it cannot be (the copy out of the APK
+     * failed, storage being full, or whisper.cpp refused it), which the keyboard hears as ERROR_MODEL rather than
+     * the add-on crashing at every tap (B36).
+     */
+    private fun loadModel(): Whisper? =
+        runCatching { Whisper.load(Models.file(this).path, applicationInfo.nativeLibraryDir, flashAttn = true) }
+            .onFailure { Log.e(TAG, "speech model not loaded", it) }.getOrNull()
 
     /** Signed with the same key as this add-on (the keyboard), or this app itself. */
     private fun allowed(uid: Int): Boolean =
@@ -83,7 +116,10 @@ class VoiceService : Service() {
         // Debug builds only: a WAV left in the add-on's files stands in for the microphone (the emulator has none).
         val testInput = java.io.File(filesDir, TEST_INPUT)
         val source = if (BuildConfig.DEBUG && testInput.isFile) WavSource(testInput) else MicSource()
-        session = Session(source).also { it.begin() }
+        session = Session(source).also {
+            last = it
+            it.begin()
+        }
     }
 
     /** One listening session: a recording thread feeding [Utterances], and transcription on [transcriber]. */
@@ -93,13 +129,13 @@ class VoiceService : Service() {
         private var lastSpeech = System.currentTimeMillis()
         private val thread = HandlerThread("voice-record")
         private val utterances = Utterances { audio ->
-            transcriber.execute {
-                if (!keep) return@execute
+            submit {
+                if (!keep) return@submit
                 main.post { send(VoiceProtocol.STATE, VoiceProtocol.STATE_TRANSCRIBING) }
-                val model = whisper ?: Whisper.load(Models.file(this@VoiceService).path, applicationInfo.nativeLibraryDir, flashAttn = true).also { whisper = it }
+                val model = whisper ?: loadModel().also { whisper = it }
                 if (model == null) {
                     main.post { send(VoiceProtocol.ERROR, VoiceProtocol.ERROR_MODEL) }
-                    return@execute
+                    return@submit
                 }
                 val t0 = System.nanoTime()
                 val text = runCatching { model.transcribe(audio, fallback = false) }.onFailure { Log.e(TAG, "transcription failed", it) }.getOrNull().orEmpty()
@@ -120,7 +156,7 @@ class VoiceService : Service() {
             }
             send(VoiceProtocol.STATE, VoiceProtocol.STATE_LISTENING)
             // Load the model while the user starts talking.
-            transcriber.execute { if (whisper == null) whisper = Whisper.load(Models.file(this@VoiceService).path, applicationInfo.nativeLibraryDir, flashAttn = true) }
+            submit { if (whisper == null) whisper = loadModel() }
             thread.start()
             Handler(thread.looper).post { loop() }
         }
@@ -145,7 +181,7 @@ class VoiceService : Service() {
             source.close()
             running = false
             main.post { if (session === this) session = null }
-            transcriber.execute { main.post { send(VoiceProtocol.STATE, VoiceProtocol.STATE_IDLE) } }
+            submit { main.post { send(VoiceProtocol.STATE, VoiceProtocol.STATE_IDLE) } }
             thread.quitSafely()
         }
 

@@ -3,7 +3,7 @@
 Speech typing comes as a separate app, `voice/`, so the keyboard keeps VIBRATE as its only permission and
 has no network code; the add-on holds the microphone permission and has no network access either. It works
 on the owner's Pixel (about 5 s from a pause to the text before flash attention and the shorter pause); speed
-there is still being measured (R15). It
+there is still to be measured (R19). It
 runs OpenAI's Whisper (base.en, 5-bit, 57 MB, MIT) through whisper.cpp (vendored, CPU only). Fetch the
 model before building it: `tools/fetch_voice_model.sh`. `./gradlew :voice:connectedDebugAndroidTest`
 transcribes a public-domain recording on a device: on the emulator (2 cores, AVX2) the 11 s Kennedy sample
@@ -11,7 +11,7 @@ comes out word for word in 15 s, against 28 s without AVX2. Speed on phones is s
 tuned (ARM instruction sets chosen at runtime).
 
 How it works: the keyboard shows a mic at the right end of the strip once the add-on is installed (in text
-mode, in fields that take typed words); otherwise Settings > Voice typing links to the GitHub releases. A tap
+mode, in fields that take typed words); otherwise Settings > Voice typing links to the releases on forge.nuffle.me. A tap
 binds the add-on's service with BIND_INCLUDE_CAPABILITIES (Android 10 and later), which lends it the keyboard's foreground status so
 Android does not silence its microphone. The add-on answers only apps signed with its own key, so the
 keyboard needs no permission entry for it (a `<queries>` entry lets it see the add-on). It records,

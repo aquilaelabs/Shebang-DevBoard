@@ -34,14 +34,23 @@ class JsonFile(val file: File) {
         return null
     }
 
-    /** Replaces the document with [value], atomically. Call off the main thread. */
-    fun <T> write(serializer: KSerializer<T>, json: Json, value: T) {
+    /**
+     * Replaces the document with [value], atomically; true when it was saved. Call off the main thread. A write
+     * that fails (storage full, a value that cannot be written) is logged and leaves the old document as it was:
+     * it must not take the keyboard down, as it did when it threw on the background thread (B43), and the caller
+     * keeps its changes to try again.
+     */
+    fun <T> write(serializer: KSerializer<T>, json: Json, value: T): Boolean = try {
         file.parentFile?.mkdirs()
         FileOutputStream(tmp).use { out ->
             out.write(json.encodeToString(serializer, value).toByteArray())
             out.fd.sync()
         }
         Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        true
+    } catch (e: Exception) {
+        android.util.Log.w("DevBoard", "could not save ${file.name}", e)
+        false
     }
 
     /** Forgets a copy set aside as unreadable: after the user deletes something, nothing of it may remain. */

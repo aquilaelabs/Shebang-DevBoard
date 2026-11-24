@@ -518,7 +518,7 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         RecentFields.record(info, field)
         text.startInput(field)
         keyboard?.enterKind = field.enterKind
-        clipPanel?.setEnter(field.enterKind, field.enterSpoken)
+        panelsEnter()
         keyboard?.enterSpoken = field.enterSpoken
         val app = info?.packageName.orEmpty()
         if (app != currentApp) {
@@ -540,11 +540,18 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
             if (languageLoader.packsVersion != languageLoader.packs.version) languageLoader.reloadBase()
             else if (it.vocabularyVersion != personal.vocabularyVersion || it.removedVersion != languageLoader.removedWords.version) languageLoader.rebuild()
         }
-        modifiers.clearAll()
-        strip?.bar?.updateModifiers(modifiers)
-        keyboard?.setShift(ShiftState.OFF, notify = false)
-        autoShifted = false
-        rebuildGeometry()
+        // A field restarted in place with the same keys (an app re-describing its box as the user types) keeps
+        // caps lock, the sticky modifiers and a key or glide under way: resetting them turned caps-locked "NASA"
+        // into "Nasa" and dropped a fast typist's next key, already down (B51). A new field, or one that now
+        // needs other keys, starts afresh.
+        val sameKeys = restarting && geometry?.let { it.layout === currentLayout() && it.variant == field.variant } == true
+        if (!sameKeys) {
+            modifiers.clearAll()
+            strip?.bar?.updateModifiers(modifiers)
+            keyboard?.setShift(ShiftState.OFF, notify = false)
+            autoShifted = false
+            rebuildGeometry()
+        }
         if (field.allowsComposing) languageLoader.ensureLoading()
         applyPendingBundle()
         updateAutoCaps()
@@ -1124,11 +1131,18 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         updateSettings { it.copy(oneHanded = false) }
     }
 
+    /** The panels' Enter does what the keyboard's does in this field, and wears its glyph. */
+    private fun panelsEnter() {
+        emojiPanel?.setEnter(field.enterKind, field.enterSpoken)
+        clipPanel?.setEnter(field.enterKind, field.enterSpoken)
+    }
+
     /** The emoji panel in place of the keys, the keyboard's height; the list is read once, off the main thread. */
     private fun openEmoji() {
         val k = keyboard ?: return
         val e = emojiPanel ?: return
         text.finishComposing()
+        panelsEnter()
         loadEmoji(e)
         val height = keysHeight()
         clipPanel?.visibility = View.GONE
@@ -1163,7 +1177,7 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         val k = keyboard ?: return
         val cp = clipPanel ?: return
         text.finishComposing()
-        cp.setEnter(field.enterKind, field.enterSpoken)
+        panelsEnter()
         val height = keysHeight()
         emojiPanel?.visibility = View.GONE
         cp.layoutParams = cp.layoutParams.apply { this.height = height }

@@ -55,6 +55,14 @@ class StreamingGlideDecoderTest {
     private fun top(r: GlideResult) = dictionary.lower[r.words.last()]
 
     @Test
+    fun anAccentedWordCanBeGlided() {
+        // B49: café (tier 20) was not in the glide tree; its stroke is the one through c-a-f-e.
+        val r = decode("cafe")
+        val offered = (r.words.toList() + r.alternatives.toList()).map { dictionary.lower[it] }
+        assertTrue(offered.toString(), "café" in offered)
+    }
+
+    @Test
     fun idealPathsDecodeToTheirWords() {
         for (w in listOf("world", "keyboard", "terminal", "quick", "you", "the")) {
             assertEquals(w, top(decode(w)))

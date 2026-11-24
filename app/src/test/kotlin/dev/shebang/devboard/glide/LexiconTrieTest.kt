@@ -31,7 +31,23 @@ class LexiconTrieTest {
         assertEquals(4, LexiconTrie.keySequence("don't", out))
         assertEquals(listOf('d', 'o', 'n', 't'), (0 until 4).map { 'a' + out[it] })
         assertEquals(4, LexiconTrie.keySequence("hello", out))
-        assertEquals(-1, LexiconTrie.keySequence("café", out))
+        assertEquals(-1, LexiconTrie.keySequence("c++", out))
+    }
+
+    @Test
+    fun anAccentedLetterIsGlidedOnItsBaseKey() {
+        // B49: words with an accent (café, cliché, Bogotá) were left out of the glide tree.
+        fun keys(w: String): List<Int> {
+            val out = IntArray(32)
+            val n = LexiconTrie.keySequence(w, out)
+            return if (n < 0) emptyList() else out.take(n)
+        }
+        assertEquals(keys("cafe"), keys("café"))
+        assertEquals(keys("cliche"), keys("cliché"))
+        assertEquals(keys("bogota"), keys("bogotá"))
+        assertEquals(keys("strasse"), keys("straße"))
+        assertEquals(keys("naive"), keys("naïve"))
+        assertTrue(keys("café").isNotEmpty())
     }
 
     @Test

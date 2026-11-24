@@ -4,7 +4,6 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.os.SystemClock
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -51,12 +50,19 @@ class ClipboardChip(private val context: Context) {
         listener = null
     }
 
+    /**
+     * Whether the copying app marked the clip sensitive (a password manager's copy). Apps set the flag on every
+     * release, not only on Android 13, where it got its constant, and a clip's extras exist since Android 7: it
+     * is read on all of them (B42).
+     */
+    private fun isSensitive(desc: ClipDescription): Boolean = desc.extras?.getBoolean(EXTRA_IS_SENSITIVE) == true
+
     /** The text on the clipboard now, for the history; null when it is not text or the copying app marked it sensitive. */
     fun textToKeep(): String? {
         val cm = clipboard ?: return null
         val desc = cm.primaryClipDescription ?: return null
         if (!desc.hasMimeType("text/*")) return null
-        if (Build.VERSION.SDK_INT >= 33 && desc.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) return null
+        if (isSensitive(desc)) return null
         return cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
     }
 
@@ -64,7 +70,7 @@ class ClipboardChip(private val context: Context) {
     fun imageToKeep(): Pair<android.net.Uri, String>? {
         val cm = clipboard ?: return null
         val desc = cm.primaryClipDescription ?: return null
-        if (Build.VERSION.SDK_INT >= 33 && desc.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) return null
+        if (isSensitive(desc)) return null
         val mime = (0 until desc.mimeTypeCount).map { desc.getMimeType(it) }.firstOrNull { it.startsWith("image/") }
         val uri = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri ?: return null
         // The item's own type when the description only says image/*.
@@ -84,7 +90,7 @@ class ClipboardChip(private val context: Context) {
         if (stamp == handled || (stamp == setAside && !inPair) || !isFresh(stamp)) return null
         val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
         if (text.isNullOrBlank()) return null
-        val sensitive = Build.VERSION.SDK_INT >= 33 && desc.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
+        val sensitive = isSensitive(desc)
         val oneLine = text.replace(Regex("\\s+"), " ").trim()
         val preview = when {
             sensitive || masked -> "•".repeat(6)
@@ -137,6 +143,8 @@ class ClipboardChip(private val context: Context) {
     }
 
     companion object {
+        /** ClipDescription.EXTRA_IS_SENSITIVE's value, which apps set before Android 13 gave it a name. */
+        private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
         /** How long after a copy the chip offers it. */
         const val FRESH_MS = 3 * 60_000L
         const val PREVIEW_CHARS = 28

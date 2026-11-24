@@ -814,6 +814,17 @@ class GlideCommitTest {
     }
 
     @Test
+    fun deletingTypedWordsAfterAGlideLeavesTheGlide() {
+        // B46: a typed word deleted after a glide took the glide out as deleted too (never learned, and the next
+        // word logged as its replacement).
+        glide("hello")
+        type("big ")
+        controller.backspaceWord()
+        leaveField()
+        assertEquals(listOf(GlideOutcomes.KEPT), outcomes)
+    }
+
+    @Test
     fun aGlideDeletedRightAwayCountsAsDeleted() {
         glide("hello")
         controller.backspace()

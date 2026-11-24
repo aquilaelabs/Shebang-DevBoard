@@ -60,6 +60,17 @@ class LayoutParserTest {
     }
 
     @Test
+    fun aShiftedSharpSIsOneCapitalLetter() {
+        // B53: String.uppercase() makes ß "SS", so a shifted long-press on s offered two letters as one.
+        val def = LayoutParser.parse(asset("layouts/text_qwerty.json"))
+        val s = def.rows.flatMap { it.keys }.first { it.text == "s" }
+        val key = Key(s, 1, 0f, 0f, 10f, 10f)
+        assertTrue(key.shiftedAlternates.toString(), "ẞ" in key.shiftedAlternates)
+        assertTrue(key.shiftedAlternates.toString(), "SS" !in key.shiftedAlternates)
+        assertEquals("S", key.shiftedLabel)
+    }
+
+    @Test
     fun textLayoutTopRowGivesDigitsOnLongPress() {
         val def = LayoutParser.parse(asset("layouts/text_qwerty.json"))
         val top = def.rows[0].keys

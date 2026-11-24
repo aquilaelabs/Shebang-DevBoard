@@ -189,6 +189,15 @@ class EmailMemoryTest {
     }
 
     @Test
+    fun aWebTerminalIsOfferedNoAddress() {
+        // A page that asked for no autocorrect mirrors every edit (B17): filling an address in would garble it.
+        memory.record("first.last@example.com")
+        val c = controller(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT)
+        type(c, "ssh first.l")
+        assertEquals(emptyList<String>(), cards)
+    }
+
+    @Test
     fun otherFieldsNeitherOfferNorRemember() {
         memory.record("sue@example.com")
         val c = controller(InputType.TYPE_CLASS_TEXT)

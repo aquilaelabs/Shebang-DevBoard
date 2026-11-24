@@ -52,6 +52,19 @@ class DictationCleanupTest {
     }
 
     @Test
+    fun anApologyIsNotACorrection() {
+        // B40: any "sorry" set off by a comma took back the word before it.
+        assertEquals("I'm sorry, I can't make it.", tidy("I'm sorry, I can't make it."))
+        assertEquals("Oh, sorry, I didn't see that.", tidy("Oh, sorry, I didn't see that."))
+        assertEquals("Oh sorry, I didn't see that.", tidy("Oh sorry, I didn't see that."))
+        assertEquals("We're so sorry, the store is closed.", tidy("We're so sorry, the store is closed."))
+        assertEquals("I'd rather, if you don't mind, stay home.", tidy("I'd rather, if you don't mind, stay home."))
+        // A correction still corrects.
+        assertEquals("It costs fifty dollars.", tidy("It costs forty, sorry, fifty dollars."))
+        assertEquals("Meet me at five.", tidy("Meet me at four, or rather, five."))
+    }
+
+    @Test
     fun scratchThatDropsTheSentenceBefore() {
         assertEquals("Hello there. See you tomorrow.", tidy("Hello there. Call me now, scratch that, see you tomorrow."))
     }

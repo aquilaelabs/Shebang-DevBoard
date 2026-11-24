@@ -52,7 +52,7 @@ class KeyTouchTest {
             this.alternates = alternates
             events += "alternates ${alternates.joinToString(" ")}"
         }
-        override fun updateSelection(x: Float) { selected = 0 }
+        override fun updateSelection(x: Float, y: Float) { selected = 0 }
         override fun clearSelection() { selected = -1 }
         override fun selectedAlternate() = alternates?.getOrNull(selected)
         override fun dismiss() {
@@ -245,6 +245,23 @@ class KeyTouchTest {
         val steps = events.filter { it.startsWith("cursor") }.sumOf { it.removePrefix("cursor ").toInt() }
         assertTrue("moved $steps", steps >= 3)
         assertFalse(events.any { it.startsWith("tap") })
+    }
+
+    @Test
+    fun aSecondFingerDuringACursorDragNeitherStopsItNorTypes() {
+        // B52: the second finger took the keyboard from the drag, which froze, and its lift typed a space.
+        val space = action(KeyAction.SPACE)
+        val kw = geometry.letterKeyWidth
+        down(space)
+        slide(space.centerX, space.centerY, space.centerX + kw * 2f, space.centerY)
+        val q = letter('q')
+        touch.down(1, q.centerX, q.centerY, clock)
+        up(q.centerX, q.centerY, id = 1)
+        slide(space.centerX + kw * 2f, space.centerY, space.centerX + kw * 4f, space.centerY)
+        up(space.centerX + kw * 4f, space.centerY)
+        val steps = events.filter { it.startsWith("cursor") }.sumOf { it.removePrefix("cursor ").toInt() }
+        assertTrue("moved $steps", steps >= 4)
+        assertFalse(events.toString(), events.any { it.startsWith("tap") })
     }
 
     @Test
