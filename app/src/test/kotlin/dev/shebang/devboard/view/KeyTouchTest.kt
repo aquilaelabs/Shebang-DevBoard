@@ -248,6 +248,23 @@ class KeyTouchTest {
     }
 
     @Test
+    fun aSecondFingerDuringACursorDragNeitherStopsItNorTypes() {
+        // B52: the second finger took the keyboard from the drag, which froze, and its lift typed a space.
+        val space = action(KeyAction.SPACE)
+        val kw = geometry.letterKeyWidth
+        down(space)
+        slide(space.centerX, space.centerY, space.centerX + kw * 2f, space.centerY)
+        val q = letter('q')
+        touch.down(1, q.centerX, q.centerY, clock)
+        up(q.centerX, q.centerY, id = 1)
+        slide(space.centerX + kw * 2f, space.centerY, space.centerX + kw * 4f, space.centerY)
+        up(space.centerX + kw * 4f, space.centerY)
+        val steps = events.filter { it.startsWith("cursor") }.sumOf { it.removePrefix("cursor ").toInt() }
+        assertTrue("moved $steps", steps >= 4)
+        assertFalse(events.toString(), events.any { it.startsWith("tap") })
+    }
+
+    @Test
     fun holdingSpaceIsItsLongPressAndTypesNothing() {
         val space = action(KeyAction.SPACE)
         down(space)

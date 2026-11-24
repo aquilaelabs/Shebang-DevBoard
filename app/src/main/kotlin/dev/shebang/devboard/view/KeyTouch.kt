@@ -149,10 +149,12 @@ class KeyTouch(private val host: Host, private val popup: Popup, private val den
     fun down(id: Int, x: Float, y: Float, t: Long) {
         val g = geometry ?: return
         if (id < 0 || id >= MAX_POINTERS) return
-        // A glide owns the keyboard until it ends: other fingers are ignored.
-        if (gliding) return
+        // A glide, or a cursor drag along the space bar, owns the keyboard until it ends: other fingers are
+        // ignored. A second finger during a drag took over from it, which left the drag frozen and its lift
+        // typing a space (B52).
+        if (gliding || cursorDrag) return
         // A second finger commits the first key's tap immediately (fast typing).
-        if (activePointer >= 0 && activePointer != id && !cursorDrag) {
+        if (activePointer >= 0 && activePointer != id) {
             finishPointer(activePointer, pointerLastX[activePointer], -1f, t)
         }
         val key = resolveLetter(g.keyAt(x, y) ?: return, x, y)
