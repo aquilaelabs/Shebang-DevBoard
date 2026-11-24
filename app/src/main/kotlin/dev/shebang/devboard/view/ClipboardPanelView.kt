@@ -43,7 +43,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         addView(header, LayoutParams(LayoutParams.MATCH_PARENT, (40 * density).toInt()))
         scroll.addView(list, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, (48 * density).toInt()))
+        addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, (PanelKeyRow.ROW_DP * density).toInt()))
     }
 
     fun setTheme(t: KeyboardTheme) {

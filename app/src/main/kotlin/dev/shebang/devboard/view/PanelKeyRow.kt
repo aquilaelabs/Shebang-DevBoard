@@ -2,7 +2,6 @@ package dev.shebang.devboard.view
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.os.Handler
 import android.os.Looper
@@ -57,40 +56,49 @@ class PanelKeyRow(context: Context, private val listener: () -> PanelKeyListener
     private fun fill() {
         val t = theme ?: return
         removeAllViews()
-        key("ABC", 1.5f, t, t.keyFunctional).apply {
+        key("ABC", 1.5f, t, t.keyFunctional, t.keyFunctionalEdge).apply {
             contentDescription = context.getString(R.string.panel_back)
             setOnClickListener { listener()?.onPanelClose() }
         }
-        key("—", 3.5f, t, t.key).apply {
+        key("—", 3.5f, t, t.key, t.keyEdge).apply {
             setTextColor(t.keyTextSecondary)
             contentDescription = context.getString(R.string.key_space)
             setOnClickListener { listener()?.onPanelSpace() }
         }
-        key("", 1.5f, t, t.keyFunctional).apply {
+        key("", 1.5f, t, t.keyFunctional, t.keyFunctionalEdge).apply {
             background = LayerDrawable(arrayOf(background, IconDrawable(KeyIcons.backspace, t.keyText, ICON_DP * density)))
             contentDescription = context.getString(R.string.key_delete)
             repeatWhileHeld(this) { first -> listener()?.onPanelBackspace(first) }
         }
-        key("", 1.5f, t, t.accent).apply {
+        key("", 1.5f, t, t.accent, t.accentEdge).apply {
             background = LayerDrawable(arrayOf(background, IconDrawable(KeyIcons.enterFor(enterKind), t.onAccent, ICON_DP * density)))
             contentDescription = context.getString(enterSpoken)
             setOnClickListener { listener()?.onPanelEnter() }
         }
     }
 
-    private fun key(label: String, weight: Float, t: KeyboardTheme, face: Int): TextView {
+    /**
+     * A keycap as the keyboard draws them (the keys rule): the face on its edge, sinking while pressed, its corner
+     * and lip sized from the row's height, with the keyboard's gaps (5dp across, 8dp up and down).
+     */
+    private fun key(label: String, weight: Float, t: KeyboardTheme, face: Int, edge: Int): TextView {
         val v = TextView(context)
         v.text = label
         v.gravity = Gravity.CENTER
         v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
         v.setTextColor(t.keyText)
-        v.background = GradientDrawable().apply {
-            setColor(face)
-            cornerRadius = 8 * density
-        }
-        val lp = LayoutParams(0, LayoutParams.MATCH_PARENT, weight)
-        val gap = (3 * density).toInt()
-        lp.setMargins(gap, gap, gap, gap)
+        val keyHeight = (ROW_DP - VERTICAL_GAP_DP) * density
+        v.background = KeycapDrawable(
+            face, edge, t.keyPressed,
+            KeycapDrawable.radiusFor(ROW_DP * density, density), KeycapDrawable.lipFor(ROW_DP * density, density),
+        )
+        // The label sits on the face, above the lip.
+        v.setPadding(0, 0, 0, KeycapDrawable.lipFor(ROW_DP * density, density).toInt())
+        val lp = LayoutParams(0, keyHeight.toInt(), weight)
+        val across = (HORIZONTAL_GAP_DP * density / 2).toInt()
+        val down = (VERTICAL_GAP_DP * density / 2).toInt()
+        lp.setMargins(across, down, across, down)
+        lp.gravity = Gravity.CENTER_VERTICAL
         addView(v, lp)
         return v
     }
@@ -129,10 +137,14 @@ class PanelKeyRow(context: Context, private val listener: () -> PanelKeyListener
         }
     }
 
-    private companion object {
-        const val REPEAT_DELAY_MS = 400L
-        const val REPEAT_MS = 60L
+    companion object {
+        /** The row's height, as the panels give it. */
+        const val ROW_DP = 48
+        private const val HORIZONTAL_GAP_DP = 5
+        private const val VERTICAL_GAP_DP = 8
+        private const val REPEAT_DELAY_MS = 400L
+        private const val REPEAT_MS = 60L
         /** The glyphs on backspace and Enter. */
-        const val ICON_DP = 22
+        private const val ICON_DP = 22
     }
 }

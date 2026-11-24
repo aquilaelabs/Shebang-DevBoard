@@ -77,7 +77,7 @@ class EmojiPanelView(context: Context) : LinearLayout(context) {
             override fun onScroll(view: AbsListView, first: Int, visible: Int, total: Int) = markTab(groupAt(first))
         })
         addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, (48 * density).toInt()))
+        addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, (PanelKeyRow.ROW_DP * density).toInt()))
     }
 
     /** Reads the emoji list once; keeps only what the font can draw. Call off the main thread. */
