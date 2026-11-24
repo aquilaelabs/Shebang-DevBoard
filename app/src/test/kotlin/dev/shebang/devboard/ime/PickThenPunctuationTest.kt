@@ -249,7 +249,7 @@ class PickThenPunctuationTest {
         reset(caps)
         type("First.last")
         controller.finishComposing()
-        type("@gmail.com ")
+        type("@example.com ")
         assertEquals("First.last@example.com ", ic.toString())
     }
 
@@ -335,7 +335,7 @@ class PickThenPunctuationTest {
         type("@")
         assertEquals("First.last@", ic.toString())
         // The domain glided after the @ goes straight on, and its ending typed after it.
-        glide("gmail")
+        glide("example")
         type(".com ")
         assertEquals("First.last@example.com ", ic.toString())
         // The @ is on the symbols: switching to them keeps the split open for it.

@@ -890,13 +890,13 @@ Ambiguities were resolved with the simplest sensible option; each is recorded he
 - **Saved addresses as cards, only once typed** (owner's ask, 6 Oct). Remembered addresses showed on the
   strip as soon as an email field opened, covering a password manager's card. They are now cards in the
   chip row (the paste chip's style, full text size, scrolling when they do not fit), offered only once
-  something is typed, every matching address at once (first.last@example.com and first.last@work.example.com both
-  for "first."), and held back while what is typed could still begin a dictionary word, so "sue" gets word
-  suggestions and "first." the cards. The chip row now decides a swipe-away when the finger comes down: a
+  something is typed, every matching address at once (first.last@example.com and first.last@example.net
+  both for "first."), and held back while what is typed could still begin a dictionary word, so "first" gets
+  word suggestions and "first." the cards. The chip row now decides a swipe-away when the finger comes down: a
   swipe that scrolls the row to its end stops there, and a new one from the end carries the chips off
   (for the password manager's chips too). Swiped-away cards stay away until the next address in the field.
-  Seen on the API 36 emulator: no card on opening, words for "sea", both cards for "first.", scroll then
-  dismiss, and a tapped card filling in its address.
+  Seen on the API 36 emulator: no card on opening, words while the name could still be a word, both cards
+  after its full stop, scroll then dismiss, and a tapped card filling in its address.
 - **Spaces after punctuation** (owner's asks, 7 Oct). Commas, ! ? ; and : typed straight onto a word owe the
   space after them: it goes in front of the next letter (a glide adds its own), and a space typed instead is
   the only one. A sentence end with its space still owed counts as a sentence start for auto-capitals (B19).

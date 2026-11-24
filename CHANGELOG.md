@@ -10,7 +10,7 @@
 
 ### Fixed
 
-- A word glided after a full stop now joins back into the address when you switch to the symbols for its @ (it stayed "First. Last@"), and switching to the symbols or emoji right after a sentence typed without its space ("soon.Love") splits it into two sentences again; web terminals no longer offer remembered addresses (1e42402)
+- A word glided after a full stop now joins back into the address when you switch to the symbols for its @ (it stayed "Name. Surname@"), and switching to the symbols or emoji right after a sentence typed without its space ("soon.Love") splits it into two sentences again; web terminals no longer offer remembered addresses (1e42402)
 - Typing a word offers the commonest words: after "t" the strip suggests "the" and "to" rather than "take" and "talk", after "co" "could" and "come" (f5b2ba8)
 - Ordinals stay as typed: "2nd", "3rd" and "4th" are no longer corrected to "2and", "3red" and "4the" (fbad307)
 - A word glided right after the strip suggested next words keeps its alternatives on the strip, so it can still be swapped (5e4026c)

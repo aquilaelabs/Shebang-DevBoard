@@ -48,7 +48,7 @@ class StoreRecoveryTest {
         val e = EmailMemory(damaged("emails.json"))
         e.record("sue@example.com")
         assertTrue(File(dir, "emails.json.unreadable").exists())
-        assertEquals(listOf("sue@example.com"), EmailMemory(File(dir, "emails.json")).matching("se"))
+        assertEquals(listOf("sue@example.com"), EmailMemory(File(dir, "emails.json")).matching("su"))
         e.clear()
         assertFalse(File(dir, "emails.json.unreadable").exists())
 
