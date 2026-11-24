@@ -1,5 +1,6 @@
 package dev.shebang.devboard.settings
 
+import androidx.lifecycle.repeatOnLifecycle
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -91,11 +92,15 @@ fun SettingsHome(settings: Settings, actions: SettingsActions, onOpen: (Settings
     val version = remember { appVersion(context) }
     val voice = remember { voiceInstalled(context) }
     var status by remember { mutableStateOf(ImeStatus.check(context)) }
-    LaunchedEffect(Unit) {
-        // The system sends no broadcast when the keyboard is enabled or picked.
-        while (true) {
-            delay(1500)
-            status = ImeStatus.check(context)
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        // The system sends no broadcast when the keyboard is enabled or picked. Polled only while the page is in
+        // front (B50): Settings runs in the keyboard's process, on the thread that draws the keys.
+        lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                status = ImeStatus.check(context)
+                delay(1500)
+            }
         }
     }
     val themeName = Palettes.choices.firstOrNull { it.first == settings.palette }?.second ?: settings.palette
