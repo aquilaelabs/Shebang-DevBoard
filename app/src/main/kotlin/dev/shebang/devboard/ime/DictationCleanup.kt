@@ -110,9 +110,14 @@ object DictationCleanup {
         // "Sorry" or "I mean" opening a sentence is not a correction of something before it.
         val prev = tokens.subList(0, at.first).lastOrNull()
         if (prev == null || prev.text in setOf(".", "!", "?")) return null
+        val phrase = tokens.subList(at.first, at.second).filter { it.isWord }.joinToString(" ") { it.lower }
+        // "I'm sorry, I can't" and "oh, sorry, I didn't" apologise, and "I'd rather, if you don't mind, stay"
+        // prefers: neither takes back the word before (it cut "I'm", B40).
+        val lead = tokens.subList(0, at.first).lastOrNull { it.isWord }?.lower?.replace('’', '\'')
+        if (phrase == "sorry" && lead in APOLOGY_LEADS) return null
+        if (phrase == "rather" && lead in PREFERENCE_LEADS) return null
         // Without a comma or pause around it, "I mean it" is meant: only a phrase set off by punctuation counts,
         // except "no wait", which is never meant literally.
-        val phrase = tokens.subList(at.first, at.second).filter { it.isWord }.joinToString(" ") { it.lower }
         val setOff = prev.text == "," || tokens.subList(at.first, at.second).any { !it.isWord }
         if (!setOff && phrase != "no wait" && phrase != "wait no") return null
         return at
@@ -148,6 +153,16 @@ object DictationCleanup {
     }
 
     private val KEEP_DOUBLED = setOf("had", "that", "is", "do", "very", "so", "no", "bye", "ha", "knock")
+
+    /** Words before "sorry" that make it an apology, not a correction ("I'm sorry", "so sorry", "oh, sorry"). */
+    private val APOLOGY_LEADS = setOf(
+        "i'm", "im", "am", "are", "is", "was", "were", "be", "been", "we're", "you're", "they're", "he's", "she's",
+        "so", "very", "really", "truly", "terribly", "awfully", "deeply", "sincerely", "extremely", "feel", "felt",
+        "oh", "ah", "aw",
+    )
+
+    /** Words before "rather" that make it a preference, not a correction ("I'd rather", "would rather"). */
+    private val PREFERENCE_LEADS = setOf("would", "i'd", "id", "we'd", "you'd", "they'd", "he'd", "she'd", "had", "quite")
 
     private fun render(tokens: List<Token>, startsSentence: Boolean): String {
         val sb = StringBuilder()
