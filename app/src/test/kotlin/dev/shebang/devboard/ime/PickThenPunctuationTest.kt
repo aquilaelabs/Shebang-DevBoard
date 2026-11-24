@@ -187,6 +187,18 @@ class PickThenPunctuationTest {
     }
 
     @Test
+    fun aGlideIntoAWordInAWebTerminalDoesNotReplaceIt() {
+        // B45: a page that asked for exact typing mirrors every edit (B17), so a word already written is never
+        // rewritten there; a glide started with the cursor inside one replaced it all the same.
+        reset(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT)
+        ic.text.append("hello world")
+        ic.cursor = 8
+        controller.glideContext(dictionary, lm)
+        glide("there")
+        assertTrue(ic.toString(), ic.toString().startsWith("hello wo") && ic.toString().trimEnd().endsWith("rld"))
+    }
+
+    @Test
     fun ordinalsAreNotCorrected() {
         // B39: the letters after a digit were a word of their own to autocorrect: "2nd" became "2and".
         for (text in listOf("2nd ", "4th ", "3rd ", "21st ", "on the 2nd floor ", "at 10am ")) {

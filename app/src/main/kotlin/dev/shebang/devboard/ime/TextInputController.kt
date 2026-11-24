@@ -1876,6 +1876,12 @@ class TextInputController(
      * stale underline goes first so the glide cannot land in it.
      */
     private fun resolveTarget(ic: InputConnection) {
+        // Nothing already written is rewritten where a page asked for exact typing (B17): a glide there adds a
+        // word at the cursor, as findTarget already decides for a cursor put inside a word (B45).
+        if (field.exact) {
+            dropTarget()
+            return
+        }
         if (isComposing && reopenedUnchanged && field.allowsComposing) {
             // A word backspace reopened: the glide redoes it.
             target = reopenedTarget(ic)
