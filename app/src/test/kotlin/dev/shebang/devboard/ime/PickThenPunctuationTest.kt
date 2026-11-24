@@ -159,6 +159,16 @@ class PickThenPunctuationTest {
     }
 
     @Test
+    fun ordinalsAreNotCorrected() {
+        // B39: the letters after a digit were a word of their own to autocorrect: "2nd" became "2and".
+        for (text in listOf("2nd ", "4th ", "3rd ", "21st ", "on the 2nd floor ", "at 10am ")) {
+            reset()
+            type(text)
+            assertEquals(text, ic.toString())
+        }
+    }
+
+    @Test
     fun namesWithAFullStopStayAsTyped() {
         for (name in listOf("node.js", "Socket.io", "config.json", "example.com", "e.g.", "a.m.", "v1.2", "3.5")) {
             reset()

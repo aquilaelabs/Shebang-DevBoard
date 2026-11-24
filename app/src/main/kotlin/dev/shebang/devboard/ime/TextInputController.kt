@@ -1491,10 +1491,17 @@ class TextInputController(
         return GlideText.contextWord(rest) != GlideText.SENTENCE_START
     }
 
+    /**
+     * Whether [typed] is joined to what comes before it: straight after a digit ("nd" of "2nd", B39), or after a
+     * joiner that follows a character ("js" of "node.js", "com" of "me@example.com"). Such a part is never
+     * autocorrected or given the pronoun's capital.
+     */
     private fun gluedToPrevious(ic: InputConnection, typed: String): Boolean {
         val before = ic.getTextBeforeCursor(typed.length + 2, 0) ?: return false
-        if (before.length < typed.length + 2) return false
+        if (before.length < typed.length + 1) return false
         val joiner = before[before.length - typed.length - 1]
+        if (joiner.isLetterOrDigit()) return true
+        if (before.length < typed.length + 2) return false
         val prev = before[before.length - typed.length - 2]
         return joiner in JOINERS && !prev.isWhitespace()
     }
