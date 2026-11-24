@@ -6,6 +6,7 @@ import android.text.InputType
 import dev.shebang.devboard.dict.NgramModelTest
 import dev.shebang.devboard.dict.Suggester
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.Executor
 
@@ -108,11 +109,11 @@ class PickThenPunctuationTest {
 
     private fun idx(w: String) = dictionary.indexOfLower(w)
 
-    private fun glide(w: String, capitalize: Boolean = false) {
+    private fun glide(w: String, capitalize: Boolean = false, alternatives: List<String> = emptyList()) {
         val r = dev.shebang.devboard.glide.GlideResult(
             intArrayOf(idx(w)), listOf(null), listOf(null),
             listOf(dev.shebang.devboard.glide.GlideWord(idx(w), intArrayOf(idx(w)), floatArrayOf(0f))),
-            intArrayOf(idx(w)), IntArray(0), -1, 5,
+            (listOf(w) + alternatives).map { idx(it) }.toIntArray(), IntArray(0), -1, 5,
         )
         controller.commitGlide(r, dictionary, capitalize, false)
     }
@@ -156,6 +157,17 @@ class PickThenPunctuationTest {
         reset(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
         type("hello.world ")
         assertEquals("hello. World ", ic.toString())
+    }
+
+    @Test
+    fun aGlideAfterPredictionsKeepsItsAlternatives() {
+        // B41: the predictions offered after the space were found stale by the glide's own cursor report, and
+        // clearing them wiped the glide's alternatives, so the word could not be swapped.
+        type("I ")
+        assertTrue(strip.toString(), strip.isNotEmpty())
+        glide("want", alternatives = listOf("went", "wanted"))
+        report()
+        assertTrue(strip.toString(), "went" in strip)
     }
 
     @Test

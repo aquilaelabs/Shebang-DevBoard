@@ -941,7 +941,8 @@ class TextInputController(
         val model = predictionModel ?: return
         val before = ic.getTextBeforeCursor(CONTEXT_CHARS, 0) ?: return
         nextWords.predict(model, before, sentenceBefore(ic), 3) { words ->
-            if (isComposing) return@predict false
+            // Not over a word being typed, a glide's alternatives or a targeted word's, which came since.
+            if (isComposing || lastGlide != null || target != null) return@predict false
             ui.showCandidates(arrangeBestMiddle(words))
             ui.setPredicting()
             true
@@ -1815,9 +1816,11 @@ class TextInputController(
     /**
      * Context for a glide that is starting: the word before it (before the targeted word, when one is
      * targeted), so the decoder weighs what is likely to come next, the base word pairs mixed with the user's
-     * own, against the stroke. One InputConnection read.
+     * own, against the stroke. One InputConnection read. Next-word predictions are dropped, those still on
+     * their way too: the glide takes the strip (B41).
      */
     fun glideContext(dictionary: Dictionary, lm: NgramModel): GlideContext {
+        nextWords.clear()
         val ic = connection() ?: return GlideContext(NgramModel.SENTENCE_START)
         resolveTarget(ic)
         revisable = null
@@ -1950,6 +1953,9 @@ class TextInputController(
         val ic = connection() ?: return
         dictionaryInUse = dictionary
         deletedGlide = null
+        // The glide's alternatives take the strip: predictions offered before it would be found stale by the
+        // glide's own cursor report, and clearing them then wiped the alternatives too (B41).
+        nextWords.clear()
         val previousGlide = lastGlide
         identifiers.refresh(ic)
         lastAutocorrect = null
