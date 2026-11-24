@@ -171,6 +171,22 @@ class PickThenPunctuationTest {
     }
 
     @Test
+    fun autocorrectsUndoDoesNotFollowTheCursorElsewhere() {
+        // B44: after "teh" was corrected at the end, the cursor put after an earlier "the " took the undo
+        // there: backspace made "put tehcup on the ".
+        var now = 1_000L
+        controller.clock = { now }
+        type("put the cup on teh ")
+        assertEquals("put the cup on the ", ic.toString())
+        now += 2_000
+        val end = ic.cursor
+        ic.cursor = 8
+        controller.onSelectionChanged(end, end, 8, 8, -1, -1)
+        controller.backspace()
+        assertEquals("put thecup on the ", ic.toString())
+    }
+
+    @Test
     fun ordinalsAreNotCorrected() {
         // B39: the letters after a digit were a word of their own to autocorrect: "2nd" became "2and".
         for (text in listOf("2nd ", "4th ", "3rd ", "21st ", "on the 2nd floor ", "at 10am ")) {

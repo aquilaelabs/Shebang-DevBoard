@@ -536,11 +536,13 @@ class TextInputController(
             val tail = spaceTail
             if (tail != null && connection()?.getTextBeforeCursor(tail.length, 0)?.toString() == tail) return
         }
-        // The cursor moved away: a space or punctuation typed now does not follow the last word.
+        // The cursor moved away: a space or punctuation typed now does not follow the last word, and backspace
+        // no longer undoes the last autocorrect, which may stand elsewhere (B44).
         lastActionWasSpace = false
         spaceAfterPunctuation = false
         splitOffer = null
         addressMark = false
+        lastAutocorrect = null
         if (lastGlide != null) {
             lastGlide = null
             clearCandidates()
@@ -1663,6 +1665,8 @@ class TextInputController(
     /** Picks a strip word: replaces the targeted word, the composing word, or the last glide's last word. */
     fun pickCandidate(chosen: String) {
         val ic = connection() ?: return
+        // A pick is an edit of its own: backspace after it is not the last autocorrect's undo (B44).
+        lastAutocorrect = null
         if (emailOffers.isOffered(chosen)) {
             pickEmail(ic, chosen)
             return
