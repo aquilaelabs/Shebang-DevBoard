@@ -139,12 +139,17 @@ internal class GlideLearning(
         return count
     }
 
-    /** Up to [n] held words, newest first, were deleted: unlearned. */
-    fun deleteHeld(n: Int) {
-        repeat(minOf(n, held.size)) {
-            val w = held.last()
+    /**
+     * Words were deleted ([words], newest first): the held glided words among them, the newest held first, are
+     * unlearned. A word that is not the newest held one is a typed word and is passed over: deleting "big" typed
+     * after a glided "hello" took "hello" out as deleted and logged the next word as its replacement (B46).
+     */
+    fun deleteHeld(words: List<String>) {
+        for (text in words) {
+            val w = held.lastOrNull() ?: return
+            if (w.text != text) continue
             abandon(w, GlideOutcomes.DELETED)
-            deleted = if (n == 1 && deletions == 0) w else null
+            deleted = if (words.size == 1 && deletions == 0) w else null
         }
     }
 

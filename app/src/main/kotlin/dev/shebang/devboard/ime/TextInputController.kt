@@ -1267,7 +1267,7 @@ class TextInputController(
         if (anchor >= 0 && sel != null && sel.isNotEmpty()) {
             if (sel == deletePreview) {
                 ic.commitText("", 1)
-                forgetDeletedGlide(n)
+                forgetDeletedGlide(n, sel)
             } else {
                 ic.setSelection(anchor, anchor)
             }
@@ -1277,8 +1277,9 @@ class TextInputController(
         if (isComposing) endWord(ic, "", correct = false, deferOk = false, splitAtFullStop = false)
         val before = ic.getTextBeforeCursor(DELETE_CHARS, 0)?.toString() ?: return
         val offs = wordOffsets(before)
-        deleteBefore(ic, offs[n.coerceIn(0, offs.size - 1)])
-        forgetDeletedGlide(n)
+        val len = offs[n.coerceIn(0, offs.size - 1)]
+        deleteBefore(ic, len)
+        forgetDeletedGlide(n, before.takeLast(len))
     }
 
     /**
@@ -1286,10 +1287,14 @@ class TextInputController(
      * many of them go unlearned, as with backspace right after a glide: a wrong glide deleted this way must not
      * teach its word or its stroke. The rest of that glide is final.
      */
-    private fun forgetDeletedGlide(n: Int) {
+    private fun forgetDeletedGlide(n: Int, deleted: String) {
         val fromPending = glides.deletePending(n)
-        // Words before the last glide that went too were glided before it, if they were glided at all.
-        if (glides.pendingCount == 0) glides.deleteHeld(n - fromPending)
+        // Words before the last glide that went too may have been glided before it: those that are in the deleted
+        // text go unlearned, and only those (typed words deleted after a glide are not the glide, B46).
+        if (glides.pendingCount == 0) {
+            val words = Regex("[\\p{L}\\p{N}'’_]+").findAll(deleted).map { it.value }.toList().asReversed()
+            glides.deleteHeld(words.drop(fromPending))
+        }
         glides.textDeleted()
         settle()
     }
