@@ -475,6 +475,11 @@ class TextInputController(
 
     private fun resetState() {
         word.setLength(0)
+        // A new field's cursor is not the last field's: unknown until its first report, so a swipe-delete
+        // before then reads the text instead of selecting the old field's range in this one (B48).
+        selStart = -1
+        selEnd = -1
+        deleteAnchor = -1
         candidates = emptyList()
         candidatesFor = ""
         lastAutocorrect = null

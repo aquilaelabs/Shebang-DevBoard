@@ -53,6 +53,21 @@ class DeleteWordsTest {
     }
 
     @Test
+    fun aNewFieldDoesNotUseTheLastFieldsCursor() {
+        // B48: the cursor reported in the last field (40) drove the swipe's selection in the next one, which
+        // Android describes in EditorInfo, not in a report: nothing was deleted and the cursor jumped to 40.
+        at("x".repeat(40))
+        ic.text.setLength(0)
+        ic.text.append("a prefilled field with several words in it, longer than forty characters")
+        ic.cursor = ic.text.length
+        controller.startInput(FieldInfo.from(InputType.TYPE_CLASS_TEXT, 0))
+        controller.previewDeleteWords(1)
+        controller.deleteWords(1)
+        assertEquals("a prefilled field with several words in it, longer than forty ", ic.toString())
+        assertEquals(ic.text.length, ic.cursor)
+    }
+
+    @Test
     fun aWordBeingTypedGoesWhole() {
         at("hello ")
         for (c in "wor") controller.typeText(c.toString())
