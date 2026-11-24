@@ -68,5 +68,18 @@
             android:exported="true"
             android:windowSoftInputMode="adjustResize"
             android:label="@string/settings_title" />
+
+        <!-- Compose brings androidx.emoji2, whose start-up hook would ask the phone's emoji-font provider (Google
+             Play services on most phones) for a font, maybe downloaded, though nothing here uses EmojiCompat: no
+             network and nothing of Google's (B54). Emoji draw with the system font, as everywhere else. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                tools:node="remove" />
+        </provider>
     </application>
 </manifest>
