@@ -72,10 +72,13 @@
         <!-- Compose brings androidx.emoji2, whose start-up hook would ask the phone's emoji-font provider (Google
              Play services on most phones) for a font, maybe downloaded, though nothing here uses EmojiCompat: no
              network and nothing of Google's (B54). Emoji draw with the system font, as everywhere else. -->
+        <!-- androidx.startup comes in through other libraries rather than as a dependency of its own, so lint does
+             not see the class this entry merges into (MissingClass); the merged manifest has it. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
             android:exported="false"
+            tools:ignore="MissingClass"
             tools:node="merge">
             <meta-data
                 android:name="androidx.emoji2.text.EmojiCompatInitializer"
