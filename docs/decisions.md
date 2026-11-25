@@ -3,6 +3,14 @@
 Every choice that was not obvious, with the reason and, for accuracy changes, the measurements on held-out
 data. Newest first at the top, then the original design notes.
 
+- **No Check for updates** (0.5.4, the owner's decision, with Google Play in view: Play allows updates only
+  through Play): a newer release is installed from the
+  [releases page](https://forge.nuffle.me/aquilae-dev/Shebang-DevBoard/releases) or, once it is there, from
+  Play. The app downloads and installs nothing itself: that would need network access and the install-packages
+  permission, which together are what Android's malware scanning looks for in a keyboard. A newer APK
+  installed over the old one updates it in place, keeping settings and learned words, as long as both were
+  signed with the same key. Settings > About links to the source on forge.nuffle.me instead.
+
 - **Settings as a home page of categories** (0.5.2, the owner's ask for a polished layout): one long list of
   about forty rows became a home page and eight pages. The home page shows the app, whether it is the
   current keyboard (with Set up when not), and one row per page with a glyph and a summary of how that page
