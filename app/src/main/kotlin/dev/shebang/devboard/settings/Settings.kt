@@ -38,6 +38,8 @@ data class Settings(
     val learnWords: Boolean = true,
     /** Remember addresses entered in email fields and offer them there, on this device only. */
     val rememberEmails: Boolean = true,
+    /** Keep recent copies for the clipboard panel, on this device only. Off: none kept, and those kept are deleted. */
+    val clipboardHistory: Boolean = true,
     /** Adapt glide to where this user's strokes actually pass the keys. */
     val adaptGlide: Boolean = true,
     /** Autocorrect learns where this user's taps land on each key. */

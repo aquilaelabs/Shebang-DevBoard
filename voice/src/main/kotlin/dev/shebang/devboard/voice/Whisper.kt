@@ -13,7 +13,8 @@ class Whisper private constructor(private var handle: Long) : Closeable {
      */
     fun transcribe(samples: FloatArray, threads: Int = defaultThreads(), audioCtx: Int = 0, fallback: Boolean = true): String {
         check(handle != 0L) { "closed" }
-        return nativeTranscribe(handle, samples, threads, audioCtx, fallback)?.trim() ?: throw IllegalStateException("transcription failed")
+        val bytes = nativeTranscribe(handle, samples, threads, audioCtx, fallback) ?: throw IllegalStateException("transcription failed")
+        return transcriptText(bytes).trim()
     }
 
     override fun close() {
@@ -41,6 +42,12 @@ class Whisper private constructor(private var handle: Long) : Closeable {
 
         @JvmStatic private external fun nativeInit(path: String, offset: Long, length: Long, libDir: String, flashAttn: Boolean): Long
         @JvmStatic private external fun nativeFree(handle: Long)
-        @JvmStatic private external fun nativeTranscribe(handle: Long, samples: FloatArray, threads: Int, audioCtx: Int, fallback: Boolean): String?
+        @JvmStatic private external fun nativeTranscribe(handle: Long, samples: FloatArray, threads: Int, audioCtx: Int, fallback: Boolean): ByteArray?
     }
 }
+
+/**
+ * The transcript's UTF-8 [bytes] as text (outside [Whisper], so a test can use it without the engine). A character
+ * whisper left cut in two (its tokens are bytes) is dropped, not shown as a replacement mark (B60).
+ */
+internal fun transcriptText(bytes: ByteArray): String = String(bytes, Charsets.UTF_8).replace("\uFFFD", "")

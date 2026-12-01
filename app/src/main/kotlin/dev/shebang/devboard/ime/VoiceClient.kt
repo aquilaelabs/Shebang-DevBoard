@@ -120,7 +120,14 @@ class VoiceClient(private val context: Context, private val listener: Listener) 
 
     /** Stops listening; what was said so far is still written. */
     fun stop() {
-        if (active) send(STOP)
+        if (!active) return
+        // Still connecting: nothing was heard yet, so stopping is cancelling. Otherwise the START queued for the
+        // connection would still go out, and the mic would open after the user stopped it (B59).
+        if (startWhenBound) {
+            cancel()
+            return
+        }
+        send(STOP)
     }
 
     /** Stops listening and drops what was not written yet. */
@@ -152,7 +159,11 @@ class VoiceClient(private val context: Context, private val listener: Listener) 
     /** Opens the add-on's request for the microphone (a keyboard cannot ask itself). */
     fun askForMicrophone() {
         val i = Intent().setClassName(PACKAGE, "$PACKAGE.MicPermissionActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(i) }.onFailure { Log.w(TAG, "could not ask for the microphone", it) }
+        // From Android 14 the add-on opens it only for the keyboard, which it knows by the identity shared here.
+        val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            android.app.ActivityOptions.makeBasic().setShareIdentityEnabled(true).toBundle()
+        } else null
+        runCatching { context.startActivity(i, options) }.onFailure { Log.w(TAG, "could not ask for the microphone", it) }
     }
 
     companion object {

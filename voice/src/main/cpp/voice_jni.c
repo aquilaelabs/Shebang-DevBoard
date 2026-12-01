@@ -87,7 +87,7 @@ Java_dev_shebang_devboard_voice_Whisper_nativeFree(JNIEnv *env, jclass cls, jlon
 }
 
 // English, greedy decoding, no timestamps; the text of every segment, joined.
-JNIEXPORT jstring JNICALL
+JNIEXPORT jbyteArray JNICALL
 Java_dev_shebang_devboard_voice_Whisper_nativeTranscribe(JNIEnv *env, jclass cls, jlong handle, jfloatArray samples, jint threads,
                                                          jint audioCtx, jboolean fallback) {
     struct whisper_context *ctx = (struct whisper_context *) (intptr_t) handle;
@@ -135,7 +135,10 @@ Java_dev_shebang_devboard_voice_Whisper_nativeTranscribe(JNIEnv *env, jclass cls
         memcpy(out + len, t, tl + 1);
         len += tl;
     }
-    jstring result = (*env)->NewStringUTF(env, out);
+    // The text as bytes, decoded in Kotlin: whisper's byte-level tokens can leave a character cut in two, which
+    // NewStringUTF would take as invalid modified UTF-8 (an abort under CheckJNI, B60).
+    jbyteArray result = (*env)->NewByteArray(env, (jsize) len);
+    if (result != NULL) (*env)->SetByteArrayRegion(env, result, 0, (jsize) len, (const jbyte *) out);
     free(out);
     return result;
 }

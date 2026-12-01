@@ -116,6 +116,7 @@ object DiagnosticsExport {
             "phraseGlide" to JsonPrimitive(s.phraseGlide),
             "learnWords" to JsonPrimitive(s.learnWords),
             "rememberEmails" to JsonPrimitive(s.rememberEmails),
+            "clipboardHistory" to JsonPrimitive(s.clipboardHistory),
             "adaptGlide" to JsonPrimitive(s.adaptGlide),
             "adaptTaps" to JsonPrimitive(s.adaptTaps),
             "autocorrect" to JsonPrimitive(s.autocorrect),

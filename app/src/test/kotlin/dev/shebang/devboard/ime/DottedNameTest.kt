@@ -95,4 +95,14 @@ class DottedNameTest {
         type(". net ")
         assertTrue(ic.toString(), !ic.toString().contains(".net"))
     }
+
+    @Test
+    fun aCapitalTheSentenceEndGaveIsNotTheName() {
+        // In a field that capitalises sentences, shift comes on after "use." and the word is typed "Net".
+        type("I use .")
+        controller.typeText("N")
+        report()
+        type("et ")
+        assertEquals("I use .net ", ic.toString())
+    }
 }

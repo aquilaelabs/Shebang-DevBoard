@@ -82,14 +82,19 @@ class GlideOutcomes(private val file: File?) {
     /** One save at a time, so an older copy never lands after a newer one. */
     private val writing = Any()
 
-    @Synchronized
     fun reset() {
-        load()
-        codes.clear()
-        replaced.clear()
-        dirty = true
-        save()
-        file?.let { JsonFile(it).discardUnreadable() }
+        // The writer's lock first, then this one, in the order save() takes them: holding this one while save()
+        // waits for the writer's deadlocks against a save under way.
+        synchronized(writing) {
+            synchronized(this) {
+                load()
+                codes.clear()
+                replaced.clear()
+                dirty = true
+            }
+            save()
+            file?.let { JsonFile(it).discardUnreadable() }
+        }
     }
 
     /** Counts by outcome, overall and by word length, for a diagnostics export. */

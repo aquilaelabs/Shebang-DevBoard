@@ -1,10 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.6.10: 2026-12-01
+
+### Added
+
+- A Clipboard history switch in Settings > Learning and privacy: off, no copies are kept and those kept are deleted (f19d4a7)
 
 ### Fixed
 
-- A dotted name typed after a space, like .net, .env or .gitignore, keeps its full stop instead of becoming "use. net"; common dotfiles such as .gitignore and .bashrc are in the developer word list (1f6e011)
+- A dotted name typed after a space, like .net, .env or .gitignore, keeps its full stop instead of becoming "use. net"; common dotfiles such as .gitignore and .bashrc are in the developer word list (3302b59)
+- Resetting glide statistics in Settings can no longer freeze the screen when the keyboard is saving at the same moment (68d0e16)
+- The paste chip previews a copied code block from its first visible text instead of showing only "…" when it starts with blank lines or indentation (68d0e16)
+- The clipboard history no longer keeps copies made while the keyboard was last in a private browser tab or a password field, and copies older than a day are deleted on time even if you copy nothing new (f19d4a7)
+- Tapping the mic again (or typing) while the keyboard is still connecting to Shebang Voice cancels dictation, instead of the microphone opening anyway (f19d4a7)
+- Shebang Voice no longer stops or garbles the text when what you say comes out with accented letters or curly quotes (f19d4a7)
+- Fixing a glided word in a private browser tab, email or address field no longer teaches glide where your strokes go (f19d4a7)
+
+### Security
+
+- The clipboard history only saves copied pictures that come from an app, not file addresses another app could use to make the keyboard copy its own files (f19d4a7)
+- On Android 14 and later, only the keyboard can make Shebang Voice ask for the microphone (f19d4a7)
 
 ## 0.6.9: 2026-12-01
 

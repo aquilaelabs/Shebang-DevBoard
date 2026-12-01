@@ -19,7 +19,7 @@ All of it is in the app's private storage, which other apps cannot read. It is l
 - How the above stood at the start of each of the last 14 days, so a bad day can be undone.
 - Word lists you import in Settings > Dictionaries, only if you import one: copied into the app's storage so the keyboard can offer their words. Delete one there and it is gone.
 - Email addresses you type into email fields, at most 50, so the keyboard can offer them again in email fields. Turn it off with Settings > Learning and privacy > Remember email addresses.
-- Clipboard history: up to 20 recent copies, text or pictures, each kept for 24 hours unless you pin it. Copies an app marks as sensitive (a password manager's, for example) are never kept.
+- Clipboard history: up to 20 recent copies, text or pictures, each kept for 24 hours unless you pin it. Copies an app marks as sensitive (a password manager's, for example) are never kept, nor copies made while the keyboard was last in a password field or a field that asks for no learning (a private browser tab). Turn it off in Settings > Learning and privacy > Clipboard history, which also deletes what it kept.
 - Your settings, your terminal bars, and whether each app was last used in text or code mode.
 - Glides you record with Settings > Typing and glide > Record glides, only if you use it. Only the words it prompts you to glide are recorded.
 - If the app crashes, where in its code it failed: up to five crash reports, with no text from the error or from anything you typed, and no dates.

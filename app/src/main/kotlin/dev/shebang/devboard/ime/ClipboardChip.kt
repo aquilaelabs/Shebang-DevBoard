@@ -73,6 +73,9 @@ class ClipboardChip(private val context: Context) {
         if (isSensitive(desc)) return null
         val mime = (0 until desc.mimeTypeCount).map { desc.getMimeType(it) }.firstOrNull { it.startsWith("image/") }
         val uri = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri ?: return null
+        // Only an app's content address: the keyboard opens it as itself, and a file:// address could name one of
+        // the keyboard's own files, which a paste would then hand to another app (B61).
+        if (uri.scheme != android.content.ContentResolver.SCHEME_CONTENT) return null
         // The item's own type when the description only says image/*.
         val type = context.contentResolver.getType(uri)?.takeIf { it.startsWith("image/") } ?: mime ?: return null
         return uri to type
@@ -92,10 +95,13 @@ class ClipboardChip(private val context: Context) {
         if (text.isNullOrBlank()) return null
         val sensitive = isSensitive(desc)
         // Only the start is shown: a long copy is not rewritten whole for it (R45).
-        val oneLine = text.take(PREVIEW_CHARS * 4).replace(Regex("\\s+"), " ").trim()
+        // From the first character that shows: a code block's leading blank lines and indentation are not all of it.
+        val start = text.indexOfFirst { !it.isWhitespace() }
+        val end = minOf(text.length, start + PREVIEW_CHARS * 4)
+        val oneLine = text.substring(start, end).replace(Regex("\\s+"), " ").trim()
         val preview = when {
             sensitive || masked -> "•".repeat(6)
-            oneLine.length > PREVIEW_CHARS || text.length > PREVIEW_CHARS * 4 -> oneLine.take(PREVIEW_CHARS - 1) + "…"
+            oneLine.length > PREVIEW_CHARS || text.indexOfLast { !it.isWhitespace() } >= end -> oneLine.take(PREVIEW_CHARS - 1) + "…"
             else -> oneLine
         }
         return Offer(text, preview, stamp)
