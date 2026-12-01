@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A dotted name typed after a space, like .net, .env or .gitignore, keeps its full stop instead of becoming "use. net"; common dotfiles such as .gitignore and .bashrc are in the developer word list (1f6e011)
+
 ## 0.6.9: 2026-12-01
 
 ### Changed
