@@ -128,6 +128,14 @@ class FieldCompatibilityTest {
         assertText("the.")
     }
 
+    @Test
+    fun aDottedNameAfterASpaceKeepsItsFullStop() {
+        open(FieldTestActivity.MULTILINE, needsLanguage = true)
+        // B58: the full stop moved onto "use" and the space came back after it, "use. net".
+        type("use .net now ")
+        assertText("use .net now ")
+    }
+
     // ---- A browser terminal: xterm.js (B17) -----------------------------------------------------------
 
     /** What a shell's line editor holds after [received]: each DEL takes a character off; lines end at Enter. */

@@ -355,6 +355,13 @@ class TextInputController(
      * that space back in front of it, so "the" space "." "next" reads "the. next".
      */
     private var spaceAfterPunctuation = false
+
+    /**
+     * The word being typed got back the space a full stop took ([swapWithSpace]): "use" space "." "net" reads
+     * "use. net" so far. If the full stop and the word make a dotted name the word lists know (".net", ".env"),
+     * the word ends as typed, "use .net".
+     */
+    private var afterMovedFullStop = false
     /**
      * The text before the cursor right after the keyboard wrote a word's space, or swapped it for punctuation: a
      * cursor report that finds it unchanged is that edit's own report arriving late (a slow app), not the user
@@ -688,10 +695,10 @@ class TextInputController(
                 typeOutsideWord(ic, " ")
             }
             // The space that punctuation took from the word before goes in front of the next word.
-            if (owedSpace && word.isEmpty() && ic.getTextBeforeCursor(1, 0)?.firstOrNull()?.let { it in SWAPS_WITH_SPACE } == true) {
-                ic.commitText(" ", 1)
-            }
+            val owedBy = if (owedSpace && word.isEmpty()) ic.getTextBeforeCursor(1, 0)?.firstOrNull()?.takeIf { it in SWAPS_WITH_SPACE } else null
+            if (owedBy != null) ic.commitText(" ", 1)
             if (word.isEmpty()) {
+                afterMovedFullStop = owedBy == '.'
                 identifiers.refresh(ic)
                 resetTaps(0)
                 // Typing on at the end of a word that is not composing (the field dropped it, or the cursor was
@@ -1413,6 +1420,10 @@ class TextInputController(
         // A word backspace reopened and left as it was stays as it was, and is not learned twice.
         val untouched = reopenedUnchanged
         reopened = null
+        if (afterMovedFullStop) {
+            afterMovedFullStop = false
+            if (putBackDottedName(ic, typed, after, context, untouched)) return
+        }
         val canCorrect = correct && !untouched && settings.autocorrect && field.allowsComposing && !field.noAutocorrect &&
             !corrections.isKeptAsTyped(typed) && !looksLikeCode(typed) && !startsAnIdentifier(typed) && !gluedToPrevious(ic, typed) &&
             !capitalisedOnPurpose(ic, typed)
@@ -1499,6 +1510,29 @@ class TextInputController(
                 }
             }
         }
+    }
+
+    /**
+     * The word after a full stop that moved onto the word before ([afterMovedFullStop]): when the two make a dotted
+     * name the word lists or the user's words know (".net", ".env", ".gitignore"), the full stop goes back on this
+     * word and the space back before it ("use. net" becomes "use .net"), the word as typed (".NET" stays). True
+     * when done.
+     */
+    private fun putBackDottedName(ic: InputConnection, typed: String, after: String, context: Pair<String?, Boolean>, untouched: Boolean): Boolean {
+        if (typed.isEmpty() || codeMode || field.exact || !knownWord(".$typed")) return false
+        // The full stop on a word ("use. net"), not one standing alone (". net").
+        val before = ic.getTextBeforeCursor(typed.length + 3, 0)?.toString() ?: return false
+        if (before.length < typed.length + 3 || !before.endsWith(". $typed") || before[0].isWhitespace()) return false
+        ic.beginBatchEdit()
+        ic.finishComposingText()
+        ic.deleteSurroundingText(typed.length + 2, 0)
+        ic.commitText(" .$typed$after", 1)
+        ic.endBatchEdit()
+        word.setLength(0)
+        clearCandidates()
+        glides.replacedBy(typed)
+        if (!untouched) learnAs(".$typed", context)
+        return true
     }
 
     /**
