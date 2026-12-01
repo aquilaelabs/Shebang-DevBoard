@@ -5,6 +5,8 @@
 ### Fixed
 
 - A dotted name typed after a space, like .net, .env or .gitignore, keeps its full stop instead of becoming "use. net"; common dotfiles such as .gitignore and .bashrc are in the developer word list (1f6e011)
+- Resetting glide statistics in Settings can no longer freeze the screen when the keyboard is saving at the same moment (3302b59)
+- The paste chip previews a copied code block from its first visible text instead of showing only "…" when it starts with blank lines or indentation (3302b59)
 
 ## 0.6.9: 2026-12-01
 

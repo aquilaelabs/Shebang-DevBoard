@@ -490,6 +490,7 @@ class TextInputController(
         candidates = emptyList()
         candidatesFor = ""
         lastAutocorrect = null
+        afterMovedFullStop = false
         corrections.clear()
         emailOffers.clear()
         ui.showEmails(emptyList())
@@ -1523,15 +1524,18 @@ class TextInputController(
         // The full stop on a word ("use. net"), not one standing alone (". net").
         val before = ic.getTextBeforeCursor(typed.length + 3, 0)?.toString() ?: return false
         if (before.length < typed.length + 3 || !before.endsWith(". $typed") || before[0].isWhitespace()) return false
+        // A capital on the first letter alone is the one the full stop's sentence end gave it ("use." then
+        // "Net"), not the name's: ".net". Capitals throughout are meant (".NET").
+        val name = if (typed.length > 1 && typed[0].isUpperCase() && typed.drop(1).none { it.isUpperCase() }) typed.lowercase() else typed
         ic.beginBatchEdit()
         ic.finishComposingText()
         ic.deleteSurroundingText(typed.length + 2, 0)
-        ic.commitText(" .$typed$after", 1)
+        ic.commitText(" .$name$after", 1)
         ic.endBatchEdit()
         word.setLength(0)
         clearCandidates()
-        glides.replacedBy(typed)
-        if (!untouched) learnAs(".$typed", context)
+        glides.replacedBy(name)
+        if (!untouched) learnAs(".$name", context)
         return true
     }
 

@@ -136,4 +136,19 @@ class GlideOutcomesTest {
         assertEquals(GlideOutcomes.MAX, all["glides"]!!.jsonPrimitive.int)
         assertEquals(0, all["deleted"]!!.jsonPrimitive.int)
     }
+
+    @Test(timeout = 20_000)
+    fun aResetWhileTheKeyboardSavesDoesNotDeadlock() {
+        val o = GlideOutcomes(file)
+        // The keyboard's background save against Settings' Reset: they took the two locks in opposite orders.
+        val saver = Thread {
+            repeat(2_000) {
+                o.add(GlideOutcomes.KEPT, 4)
+                o.save()
+            }
+        }
+        saver.start()
+        repeat(2_000) { o.reset() }
+        saver.join()
+    }
 }

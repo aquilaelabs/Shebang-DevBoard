@@ -92,10 +92,13 @@ class ClipboardChip(private val context: Context) {
         if (text.isNullOrBlank()) return null
         val sensitive = isSensitive(desc)
         // Only the start is shown: a long copy is not rewritten whole for it (R45).
-        val oneLine = text.take(PREVIEW_CHARS * 4).replace(Regex("\\s+"), " ").trim()
+        // From the first character that shows: a code block's leading blank lines and indentation are not all of it.
+        val start = text.indexOfFirst { !it.isWhitespace() }
+        val end = minOf(text.length, start + PREVIEW_CHARS * 4)
+        val oneLine = text.substring(start, end).replace(Regex("\\s+"), " ").trim()
         val preview = when {
             sensitive || masked -> "•".repeat(6)
-            oneLine.length > PREVIEW_CHARS || text.length > PREVIEW_CHARS * 4 -> oneLine.take(PREVIEW_CHARS - 1) + "…"
+            oneLine.length > PREVIEW_CHARS || text.indexOfLast { !it.isWhitespace() } >= end -> oneLine.take(PREVIEW_CHARS - 1) + "…"
             else -> oneLine
         }
         return Offer(text, preview, stamp)
