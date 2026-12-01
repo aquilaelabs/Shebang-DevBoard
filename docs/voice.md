@@ -11,7 +11,7 @@ comes out word for word in 15 s, against 28 s without AVX2. Speed on phones is s
 tuned (ARM instruction sets chosen at runtime).
 
 How it works: the keyboard shows a mic at the right end of the strip once the add-on is installed (in text
-mode, in fields that take typed words); otherwise Settings > Voice typing links to the releases on forge.nuffle.me. A tap
+mode, in fields that take typed words); otherwise Settings > Voice typing links to the releases on GitHub. A tap
 binds the add-on's service with BIND_INCLUDE_CAPABILITIES (Android 10 and later), which lends it the keyboard's foreground status so
 Android does not silence its microphone. The add-on answers only apps signed with its own key, so the
 keyboard needs no permission entry for it (a `<queries>` entry lets it see the add-on). It records,

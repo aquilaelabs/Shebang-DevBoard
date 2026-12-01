@@ -38,7 +38,7 @@ From the 0.5.4 release on Android 16.
 
 ## Install
 
-Install the DevBoard APK from [Releases](https://forge.nuffle.me/aquilae-dev/Shebang-DevBoard/releases) (the
+Install the DevBoard APK from [Releases](https://github.com/aquilaelabs/Shebang-DevBoard/releases) (the
 Voice APK is optional), then open **Shebang DevBoard** and follow its three steps. To update, install the newer
 APK over the old one: settings and learned words stay.
 
@@ -49,7 +49,7 @@ CMake 4.1.2.
 
 ```sh
 tools/fetch_voice_model.sh                 # Voice's speech model (57 MB, not in git)
-./gradlew assembleDebug test lint          # before every push: CI is local while on forge.nuffle.me
+./gradlew assembleDebug test lint          # what CI runs on every push and pull request
 ./gradlew :app:connectedDebugAndroidTest   # the keyboard in real fields, on an emulator
 ./gradlew installDebug
 adb shell ime enable dev.shebang.devboard/.ime.DevBoardService
@@ -63,7 +63,7 @@ adb shell ime set dev.shebang.devboard/.ime.DevBoardService
 - [Code layout](docs/code-layout.md), [data and models](docs/data-and-models.md), [Shebang Voice](docs/voice.md),
   [design language](docs/design-language.md), [manual checklist](docs/manual-checklist.md), [logo](docs/logo/)
 - [Privacy policy](PRIVACY.md) and [credits](THIRD_PARTY_NOTICES.md)
-- The [wiki](https://forge.nuffle.me/aquilae-dev/Shebang-DevBoard/wiki): the guide for people using the keyboard
+- The [wiki](https://github.com/aquilaelabs/Shebang-DevBoard/wiki): the guide for people using the keyboard
 
 ## Licence
 

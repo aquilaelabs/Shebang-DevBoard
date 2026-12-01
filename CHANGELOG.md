@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Settings → About's source link, the Voice download link and the privacy policy point to GitHub again, where the project is back from forge.nuffle.me (c700b42)
+
 ## 0.6.8: 2026-11-24
 
 ### Changed
