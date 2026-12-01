@@ -52,6 +52,7 @@ class SettingsRepository(context: Context) {
             phraseGlide = p[Keys.PHRASE_GLIDE] ?: d.phraseGlide,
             learnWords = p[Keys.LEARN_WORDS] ?: d.learnWords,
             rememberEmails = p[Keys.REMEMBER_EMAILS] ?: d.rememberEmails,
+            clipboardHistory = p[Keys.CLIPBOARD_HISTORY] ?: d.clipboardHistory,
             holdDeletesWords = p[Keys.HOLD_DELETES_WORDS] ?: d.holdDeletesWords,
             adaptGlide = p[Keys.ADAPT_GLIDE] ?: d.adaptGlide,
             adaptTaps = p[Keys.ADAPT_TAPS] ?: d.adaptTaps,
@@ -83,6 +84,7 @@ class SettingsRepository(context: Context) {
         p[Keys.PHRASE_GLIDE] = s.phraseGlide
         p[Keys.LEARN_WORDS] = s.learnWords
         p[Keys.REMEMBER_EMAILS] = s.rememberEmails
+        p[Keys.CLIPBOARD_HISTORY] = s.clipboardHistory
         p[Keys.HOLD_DELETES_WORDS] = s.holdDeletesWords
         p[Keys.ADAPT_GLIDE] = s.adaptGlide
         p[Keys.ADAPT_TAPS] = s.adaptTaps
@@ -113,6 +115,7 @@ class SettingsRepository(context: Context) {
         val PHRASE_GLIDE = booleanPreferencesKey("phrase_glide")
         val LEARN_WORDS = booleanPreferencesKey("learn_words")
         val REMEMBER_EMAILS = booleanPreferencesKey("remember_emails")
+        val CLIPBOARD_HISTORY = booleanPreferencesKey("clipboard_history")
         val HOLD_DELETES_WORDS = booleanPreferencesKey("hold_deletes_words")
         val ADAPT_GLIDE = booleanPreferencesKey("adapt_glide")
         val ADAPT_TAPS = booleanPreferencesKey("adapt_taps")

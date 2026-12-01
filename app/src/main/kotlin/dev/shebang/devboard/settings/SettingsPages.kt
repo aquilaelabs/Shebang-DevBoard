@@ -475,6 +475,10 @@ fun SettingsCategory(page: SettingsPageId, settings: Settings, actions: Settings
                             update { it.copy(rememberEmails = v) }
                         }
                         RowDivider()
+                        SwitchRow(stringResource(R.string.clipboard_history), stringResource(R.string.clipboard_history_text), settings.clipboardHistory) { v ->
+                            update { it.copy(clipboardHistory = v) }
+                        }
+                        RowDivider()
                         SwitchRow(stringResource(R.string.adapt_taps), stringResource(R.string.adapt_taps_text), settings.adaptTaps) { v -> update { it.copy(adaptTaps = v) } }
                         RowDivider()
                         SwitchRow(stringResource(R.string.adapt_glide), stringResource(R.string.adapt_glide_text), settings.adaptGlide, enabled = settings.glide) { v ->

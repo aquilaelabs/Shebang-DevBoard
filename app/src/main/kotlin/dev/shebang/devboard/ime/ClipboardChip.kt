@@ -73,6 +73,9 @@ class ClipboardChip(private val context: Context) {
         if (isSensitive(desc)) return null
         val mime = (0 until desc.mimeTypeCount).map { desc.getMimeType(it) }.firstOrNull { it.startsWith("image/") }
         val uri = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri ?: return null
+        // Only an app's content address: the keyboard opens it as itself, and a file:// address could name one of
+        // the keyboard's own files, which a paste would then hand to another app (B61).
+        if (uri.scheme != android.content.ContentResolver.SCHEME_CONTENT) return null
         // The item's own type when the description only says image/*.
         val type = context.contentResolver.getType(uri)?.takeIf { it.startsWith("image/") } ?: mime ?: return null
         return uri to type

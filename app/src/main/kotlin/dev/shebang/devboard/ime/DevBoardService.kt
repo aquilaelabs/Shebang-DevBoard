@@ -173,9 +173,12 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
             override fun onVoiceError(code: Int) = voiceError(code)
         })
         clipChip.listen {
-            // Every copy the keyboard sees goes in the history (never a sensitive one).
-            clipChip.textToKeep()?.let { t -> background.execute { clipHistory.add(t) } }
-            clipChip.imageToKeep()?.let { (uri, mime) -> background.execute { keepImage(uri, mime) } }
+            // Every copy the keyboard sees goes in the history (never a sensitive one), unless the history is off
+            // or the copy is likely from a private field.
+            if (keepsClips()) {
+                clipChip.textToKeep()?.let { t -> background.execute { clipHistory.add(t) } }
+                clipChip.imageToKeep()?.let { (uri, mime) -> background.execute { keepImage(uri, mime) } }
+            }
             if (isInputViewShown) updateClipChip()
             if (clipPanel?.visibility == View.VISIBLE) refreshClipPanel()
         }
@@ -238,6 +241,7 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         val themeChanged = s.palette != settings.palette || theme == null
         val barChanged = s.barJson != settings.barJson || s.appBars != settings.appBars || barConfig == null
         val oneHandedChanged = s.oneHanded != settings.oneHanded || s.oneHandedLeft != settings.oneHandedLeft
+        if (!s.clipboardHistory && ::clipHistory.isInitialized) background.execute { clipHistory.forget() }
         settings = s
         feedback.settings = s
         text.settings = s
@@ -337,9 +341,12 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
     }
 
     override fun correction(stroke: FloatArray?, word: Int, dictionary: Dictionary) {
+        // Nothing from a field that asks for no personalised learning; the stroke is learned only where a kept
+        // glide's would be (GlideLearning.retire), not in email or address fields either (B63).
+        if (field.noPersonalizedLearning) return
         background.execute { adaptation.recordCorrection() }
         // A retyped word the dictionary lacks has no letters path to re-align the stroke to.
-        if (!settings.adaptGlide || stroke == null || word < 0) return
+        if (!settings.adaptGlide || !field.allowsLearning || stroke == null || word < 0) return
         val lang = glideLanguage ?: return
         if (lang.dictionary !== dictionary) return
         val g = geometry ?: return
@@ -512,6 +519,8 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         reads.forget()
+        // Copies past their day go even when nothing is copied or the panel is not opened (B62).
+        if (::clipHistory.isInitialized) background.execute { clipHistory.expire() }
         if (!restarting) closePanels()
         val wasTerminal = field.isTerminal
         field = FieldInfo.from(info)
@@ -1188,9 +1197,10 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         val height = keysHeight()
         emojiPanel?.visibility = View.GONE
         cp.layoutParams = cp.layoutParams.apply { this.height = height }
-        val image = clipChip.imageToKeep()
+        val keeps = keepsClips()
+        val image = if (keeps) clipChip.imageToKeep() else null
         if (image != null) background.execute { keepImage(image.first, image.second) }
-        refreshClipPanel(clipChip.textToKeep())
+        refreshClipPanel(if (keeps) clipChip.textToKeep() else null)
         keysRow?.visibility = View.GONE
         cp.visibility = View.VISIBLE
     }
@@ -1203,6 +1213,13 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         if (keysRow?.visibility == View.VISIBLE && k.height > 0) panelHeight = k.height
         return if (panelHeight > 0) panelHeight else k.measuredHeight
     }
+
+    /**
+     * Whether a copy made now goes in the clipboard history: not when the history is off, nor when the field the
+     * keyboard last served asked for no personalised learning (a private browser tab, B62) or is a password's,
+     * where the copy most likely came from. The app that copied is not known to the keyboard.
+     */
+    private fun keepsClips(): Boolean = settings.clipboardHistory && !field.noPersonalizedLearning && !field.isPassword
 
     /** Copies a picture from the clipboard into the history (bigger than the cap: not kept). */
     private fun keepImage(uri: android.net.Uri, mime: String) {

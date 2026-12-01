@@ -337,6 +337,8 @@
     <string name="learn_words_text">New words and the ones you use most</string>
     <string name="remember_emails">Remember email addresses</string>
     <string name="remember_emails_text">Offer the addresses you entered in email fields as you type them again</string>
+    <string name="clipboard_history">Clipboard history</string>
+    <string name="clipboard_history_text">Keep your last 20 copies for a day in the clipboard panel. Turning it off deletes them, pinned ones too</string>
     <string name="adapt_taps">Adapt autocorrect to my taps</string>
     <string name="adapt_taps_text">Learn where your taps land on each key, from the words you type right</string>
     <string name="adapt_glide">Adapt glide to my swiping</string>

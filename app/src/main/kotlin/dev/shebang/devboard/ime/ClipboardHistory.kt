@@ -7,9 +7,8 @@ import java.io.File
 
 /**
  * Text and pictures the user copied lately, newest first, for the clipboard panel: kept only on this phone, in
- * the app's private files (left out of backups); a picture is a copy of the image in [imageDir]. Only what the
- * keyboard sees while it is up is recorded; copies an app marks sensitive (a password manager's) are never
- * kept. At most [MAX_ITEMS]; unpinned copies older than [KEEP_MS] go, and their pictures with them.
+ * the app's private files (left out of backups); a picture is a copy of the image in [imageDir]. Copies an app
+ * marks sensitive (a password manager's) are never kept. At most [MAX_ITEMS]; unpinned copies older than [KEEP_MS] go, and their pictures with them.
  * Thread-safe.
  */
 class ClipboardHistory(private val file: File?, private val now: () -> Long = { System.currentTimeMillis() }) {
@@ -116,6 +115,24 @@ class ClipboardHistory(private val file: File?, private val now: () -> Long = { 
         if (gone.isEmpty()) return
         items.removeAll { it.key == key }
         deleteImages(gone)
+        save()
+        file?.let { JsonFile(it).discardUnreadable() }
+    }
+
+    /** Drops the copies past their day ([KEEP_MS]), as [list] would, without listing. */
+    @Synchronized
+    fun expire() {
+        load()
+        if (prune()) save()
+    }
+
+    /** Forgets every copy, pinned ones too (the history turned off). */
+    @Synchronized
+    fun forget() {
+        load()
+        if (items.isEmpty() && imageDir?.list().isNullOrEmpty()) return
+        items.clear()
+        imageDir?.deleteRecursively()
         save()
         file?.let { JsonFile(it).discardUnreadable() }
     }
