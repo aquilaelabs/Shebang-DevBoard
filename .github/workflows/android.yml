@@ -40,7 +40,7 @@ jobs:
       - name: Fetch the speech model
         run: tools/fetch_voice_model.sh
       - name: Build, test, lint
-        run: ./gradlew help --info --stacktrace && ./gradlew assembleDebug test lint --stacktrace
+        run: ./gradlew assembleDebug test lint --stacktrace
       - uses: actions/upload-artifact@v7
         if: always()
         with:
