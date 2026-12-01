@@ -18,21 +18,28 @@ class Dictionary(
 ) {
     val size: Int get() = words.size
 
-    /** Entries indexed by (first letter, last letter) of the lowercase word, for glide pruning. */
-    private val byEnds: Array<IntArray?> = arrayOfNulls(26 * 26)
-
-    init {
-        val buckets = arrayOfNulls<MutableList<Int>>(26 * 26)
-        for (i in lower.indices) {
+    /**
+     * Entries indexed by (first letter, last letter) of the lowercase word. Built on first use: only the tests'
+     * reference decoder reads it, and building it for every dictionary at start boxed about 200,000 indices (R46).
+     */
+    private val byEnds: Array<IntArray?> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val counts = IntArray(26 * 26)
+        val bucketOf = IntArray(lower.size) { i ->
             val w = lower[i]
-            if (w.length < 2) continue
+            if (w.length < 2) return@IntArray -1
             val f = w[0] - 'a'
             val l = w[w.length - 1] - 'a'
-            if (f !in 0..25 || l !in 0..25) continue
-            val b = f * 26 + l
-            (buckets[b] ?: ArrayList<Int>().also { buckets[b] = it }).add(i)
+            if (f !in 0..25 || l !in 0..25) -1 else (f * 26 + l).also { counts[it]++ }
         }
-        for (b in buckets.indices) byEnds[b] = buckets[b]?.toIntArray()
+        val out = arrayOfNulls<IntArray>(26 * 26)
+        val fill = IntArray(26 * 26)
+        for (i in bucketOf.indices) {
+            val b = bucketOf[i]
+            if (b < 0) continue
+            val a = out[b] ?: IntArray(counts[b]).also { out[b] = it }
+            a[fill[b]++] = i
+        }
+        out
     }
 
     fun indicesByEnds(first: Char, last: Char): IntArray {
@@ -142,11 +149,13 @@ class Dictionary(
     /** This dictionary without [remove] (exact spellings) and the [blocked] words, in the same order. */
     fun withoutWords(remove: Set<String>, blocked: BlockedWords = BlockedWords.NONE): Dictionary {
         if (remove.isEmpty() && blocked.isEmpty) return this
-        val keep = (0 until size).filter { words[it] !in remove && !blocked.isBlockedLower(lower[it]) }
-        if (keep.size == size) return this
+        var n = 0
+        val keep = IntArray(size)
+        for (i in 0 until size) if (words[i] !in remove && !blocked.isBlockedLower(lower[i])) keep[n++] = i
+        if (n == size) return this
         return Dictionary(
-            Array(keep.size) { words[keep[it]] }, Array(keep.size) { lower[keep[it]] }, IntArray(keep.size) { tiers[keep[it]] },
-            ByteArray(keep.size) { packs[keep[it]] },
+            Array(n) { words[keep[it]] }, Array(n) { lower[keep[it]] }, IntArray(n) { tiers[keep[it]] },
+            ByteArray(n) { packs[keep[it]] },
         )
     }
 

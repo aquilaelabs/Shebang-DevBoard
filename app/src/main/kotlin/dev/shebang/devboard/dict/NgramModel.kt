@@ -1,6 +1,5 @@
 package dev.shebang.devboard.dict
 
-import java.io.DataInputStream
 import java.io.InputStream
 import kotlin.math.exp
 import kotlin.math.ln
@@ -31,10 +30,10 @@ class NgramData private constructor(
 ) {
     companion object {
         fun load(input: InputStream): NgramData {
-            val data = DataInputStream(input.buffered(1 shl 16))
-            val magic = ByteArray(4)
-            data.readFully(magic)
-            require(String(magic, Charsets.US_ASCII) == "SDNG") { "not an n-gram model" }
+            // Decoded from one array: a buffered stream's synchronized single-byte reads, about 8.9 million of
+            // them, were most of the load (R46).
+            val data = Bytes(input.readBytes())
+            require(data.ascii(4) == "SDNG") { "not an n-gram model" }
             val version = data.readInt()
             require(version == 1 || version == 2) { "unsupported n-gram model version" }
             val v = data.readInt()
@@ -107,9 +106,9 @@ class NgramData private constructor(
             )
         }
 
-        private fun readVarint(data: DataInputStream): Int = readVarintLong(data).toInt()
+        private fun readVarint(data: Bytes): Int = readVarintLong(data).toInt()
 
-        private fun readVarintLong(data: DataInputStream): Long {
+        private fun readVarintLong(data: Bytes): Long {
             var result = 0L
             var shift = 0
             while (true) {
@@ -118,6 +117,65 @@ class NgramData private constructor(
                 if (b and 0x80 == 0) return result
                 shift += 7
             }
+        }
+    }
+
+    /** The counts each bigram context kept after pruning (totals are from before it); shared by every rebuild. */
+    val biKept: LongArray by lazy { keptSums(offsets, counts) }
+    /** The same for the trigram contexts. */
+    val triKept: LongArray by lazy { keptSums(triOffsets, triCounts) }
+
+    private fun keptSums(offsets: IntArray, counts: IntArray): LongArray {
+        if (offsets.isEmpty()) return LongArray(0)
+        val out = LongArray(offsets.size - 1)
+        for (i in out.indices) {
+            var sum = 0L
+            for (j in offsets[i] until offsets[i + 1]) sum += counts[j]
+            out[i] = sum
+        }
+        return out
+    }
+
+    /** Reads the asset's fields from one array, as DataInputStream would from a stream (big-endian, modified UTF-8). */
+    private class Bytes(private val b: ByteArray) {
+        private var pos = 0
+
+        fun readUnsignedByte(): Int {
+            if (pos >= b.size) throw java.io.EOFException()
+            return b[pos++].toInt() and 0xFF
+        }
+
+        fun readInt(): Int = (readUnsignedByte() shl 24) or (readUnsignedByte() shl 16) or (readUnsignedByte() shl 8) or readUnsignedByte()
+
+        fun ascii(n: Int): String {
+            if (pos + n > b.size) throw java.io.EOFException()
+            return String(b, pos, n, Charsets.US_ASCII).also { pos += n }
+        }
+
+        /** DataInput.readUTF: a two-byte length, then modified UTF-8. */
+        fun readUTF(): String {
+            val len = (readUnsignedByte() shl 8) or readUnsignedByte()
+            val end = pos + len
+            if (end > b.size) throw java.io.EOFException()
+            val sb = StringBuilder(len)
+            while (pos < end) {
+                val c = b[pos++].toInt() and 0xFF
+                when {
+                    c < 0x80 -> sb.append(c.toChar())
+                    c shr 5 == 0x6 -> {
+                        val c2 = readUnsignedByte()
+                        sb.append((((c and 0x1F) shl 6) or (c2 and 0x3F)).toChar())
+                    }
+                    c shr 4 == 0xE -> {
+                        val c2 = readUnsignedByte()
+                        val c3 = readUnsignedByte()
+                        sb.append((((c and 0x0F) shl 12) or ((c2 and 0x3F) shl 6) or (c3 and 0x3F)).toChar())
+                    }
+                    else -> throw java.io.UTFDataFormatException("malformed input around byte ${pos - 1}")
+                }
+            }
+            if (pos != end) throw java.io.UTFDataFormatException("malformed input: a character runs past its string")
+            return sb.toString()
         }
     }
 }
@@ -267,19 +325,8 @@ class NgramModel private constructor(
     }
 
     /** The counts each context kept after pruning; totals are from before it. */
-    private val biKept: LongArray by lazy { keptSums(data.offsets, data.counts) }
-    private val triKept: LongArray by lazy { keptSums(data.triOffsets, data.triCounts) }
-
-    private fun keptSums(offsets: IntArray, counts: IntArray): LongArray {
-        if (offsets.isEmpty()) return LongArray(0)
-        val out = LongArray(offsets.size - 1)
-        for (i in out.indices) {
-            var sum = 0L
-            for (j in offsets[i] until offsets[i + 1]) sum += counts[j]
-            out[i] = sum
-        }
-        return out
-    }
+    private val biKept: LongArray get() = data.biKept
+    private val triKept: LongArray get() = data.triKept
 
     /** The trigram context for two context ids, or -1 when either is unknown or the corpus lacks the pair. */
     private fun trigramIndex(context2: Int, context1: Int): Int {
