@@ -905,4 +905,68 @@ class GlideCommitTest {
         // hello was kept (its outcome is in); help, glided over it later, is a new glide of its own.
         assertEquals(listOf(GlideOutcomes.KEPT, GlideOutcomes.KEPT), outcomes)
     }
+
+    // ---- A target left behind (B57) ------------------------------------------------------------------
+
+    /** The user taps at [at] [afterMs] after the keyboard's last edit. */
+    private fun quickTap(at: Int, afterMs: Long) {
+        now += afterMs
+        val old = ic.cursor
+        ic.setSelection(at, at)
+        controller.onSelectionChanged(old, old, at, at, ic.composingStart, ic.composingEnd)
+    }
+
+    @Test
+    fun aTargetTappedAwayFromIsNotReplacedByTheNextGlide() {
+        glide("the", capitalize = true); glide("quick"); glide("brown"); glide("fox")
+        userMovesCursor(6)
+        assertEquals("quick", controller.targetText)
+        userMovesCursor(ic.text.length)
+        glide("dog")
+        assertEquals("The quick brown fox dog", ic.toString())
+    }
+
+    @Test
+    fun aQuickTapAwayFromATargetLetsItGo() {
+        glide("the", capitalize = true); glide("quick"); glide("brown"); glide("fox")
+        userMovesCursor(6)
+        quickTap(ic.text.length, 100)
+        glide("dog")
+        assertEquals("The quick brown fox dog", ic.toString())
+    }
+
+    @Test
+    fun aTapAwayAfterRedoingATargetPutsTheNextGlideThere() {
+        glide("the", capitalize = true); glide("quick"); glide("brown"); glide("fox")
+        userMovesCursor(6)
+        glide("quack")
+        quickTap(ic.text.length, 300)
+        glide("dog")
+        assertEquals("The quack brown fox dog", ic.toString())
+        userMovesCursor(ic.text.length)
+        glide("ran")
+        assertEquals("The quack brown fox dog ran", ic.toString())
+    }
+
+    @Test
+    fun aTapAwayTheFieldDidNotReportStillLetsTheTargetGo() {
+        glide("the", capitalize = true); glide("quick"); glide("brown"); glide("fox")
+        userMovesCursor(6)
+        ic.setSelection(ic.text.length, ic.text.length)
+        glide("dog")
+        assertEquals("The quick brown fox dog", ic.toString())
+    }
+
+    @Test
+    fun anUnderlineLeftByARestartedInputIsNotWhereTheNextGlideGoes() {
+        glide("the", capitalize = true); glide("quick"); glide("brown"); glide("fox")
+        userMovesCursor(6)
+        assertEquals("quick", controller.targetText)
+        assertTrue("underlined", ic.composingStart >= 0)
+        // The app restarts input on the same field as the user taps at the end, and reports no selection change.
+        ic.setSelection(ic.text.length, ic.text.length)
+        controller.startInput(FieldInfo.from(InputType.TYPE_CLASS_TEXT, 0))
+        glide("dog")
+        assertEquals("The quick brown fox dog", ic.toString())
+    }
 }

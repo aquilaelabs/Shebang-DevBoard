@@ -111,14 +111,25 @@ class PersonalWords(private val file: File?, private val today: () -> Int = { (S
         f.parentFile?.listFiles()?.forEach { if (it.name.startsWith(base) && it.name.endsWith(".unreadable")) it.delete() }
     }
 
-    /** Writes the vocabulary if it changed. Call off the main thread. */
-    @Synchronized
+    /**
+     * Writes the vocabulary if it changed. Call off the main thread. The copy is taken under the lock and written
+     * after it, so typing (which asks [knows] and [learn]) does not wait for the disk (R45).
+     */
     fun save() {
-        val f = file ?: return
-        if (!dirty) return
-        // Kept unsaved when the write failed, to try again at the next save.
-        if (write(f, stored())) dirty = false
+        synchronized(writing) {
+            val f = file ?: return
+            val copy = synchronized(this) {
+                if (!dirty) return
+                dirty = false
+                stored()
+            }
+            // Kept unsaved when the write failed, to try again at the next save.
+            if (!write(f, copy)) synchronized(this) { dirty = true }
+        }
     }
+
+    /** One save at a time, so an older copy never lands after a newer one. */
+    private val writing = Any()
 
     // ---- Going back to an earlier day ----------------------------------------------------------------
 

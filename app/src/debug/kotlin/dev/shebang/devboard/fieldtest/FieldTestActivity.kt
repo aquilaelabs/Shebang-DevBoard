@@ -43,7 +43,7 @@ class FieldTestActivity : ComponentActivity() {
     lateinit var fieldView: View
         private set
     private var editText: EditText? = null
-    private val composeText = mutableStateOf("")
+    private val composeText = mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(""))
     private val composeFocus = androidx.compose.ui.focus.FocusRequester()
     @Volatile
     private var webText = ""
@@ -82,6 +82,43 @@ class FieldTestActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_FINISH, false)) finish()
+    }
+
+    /** The test moves the cursor by broadcast: restarting the activity for it would hide the keyboard. */
+    private val cursorReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+            val at = intent.getIntExtra(EXTRA_CURSOR, -1)
+            if (at >= 0) moveCursor(at)
+            // As apps that restart input when the user taps, keeping the text and any composing region.
+            if (intent.getBooleanExtra(EXTRA_RESTART, false)) {
+                getSystemService(android.view.inputmethod.InputMethodManager::class.java).restartInput(fieldView)
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, cursorReceiver, android.content.IntentFilter(ACTION_CURSOR), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
+    override fun onStop() {
+        unregisterReceiver(cursorReceiver)
+        super.onStop()
+    }
+
+    /**
+     * Puts the cursor at [at] the way the app does when the user taps there: the field moves it and tells the
+     * keyboard, which did not ask for it. Main thread.
+     */
+    private fun moveCursor(at: Int) {
+        when (val v = fieldView) {
+            is ComposeView -> composeText.value = composeText.value.copy(selection = androidx.compose.ui.text.TextRange(at))
+            is WebView -> v.evaluateJavascript("(function () { var f = document.getElementById('f'); f.setSelectionRange($at, $at) })()", null)
+            else -> editText?.setSelection(at)
+        }
+        save()
     }
 
     /** The field opens focused, with the keyboard up, once the window is on screen. */
@@ -135,7 +172,7 @@ class FieldTestActivity : ComponentActivity() {
     private fun composingStart(): Int = editText?.let { BaseInputConnection.getComposingSpanStart(it.text) } ?: -1
 
     /** The field's text as the app holds it. Main thread. */
-    private fun text(): String = editText?.text?.toString() ?: if (fieldView is WebView) webText else composeText.value
+    private fun text(): String = editText?.text?.toString() ?: if (fieldView is WebView) webText else composeText.value.text
 
     private fun edit(type: Int, action: Int, view: EditText = EditText(this)) = view.apply {
         inputType = type
@@ -296,6 +333,10 @@ class FieldTestActivity : ComponentActivity() {
     companion object {
         const val EXTRA_FIELD = "field"
         const val EXTRA_FINISH = "finish"
+        /** Moves the field's cursor, as a tap on the text does. */
+        const val EXTRA_CURSOR = "cursor"
+        const val EXTRA_RESTART = "restart"
+        const val ACTION_CURSOR = "dev.shebang.devboard.fieldtest.CURSOR"
 
         /** Where the activity writes what its field holds; the test reads it. Same app, so same files. */
         fun stateFile(context: Context) = java.io.File(context.filesDir, "fieldtest/state.json")

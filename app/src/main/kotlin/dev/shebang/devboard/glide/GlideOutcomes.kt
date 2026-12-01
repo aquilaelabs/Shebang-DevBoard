@@ -66,12 +66,21 @@ class GlideOutcomes(private val file: File?) {
     }
 
     /** Writes the outcomes if they changed. Off the main thread. */
-    @Synchronized
     fun save() {
-        val f = file ?: return
-        if (!dirty) return
-        if (JsonFile(f).write(Stored.serializer(), json, Stored(codes.toList(), replaced.toList()))) dirty = false
+        synchronized(writing) {
+            val f = file ?: return
+            // Copied under the lock, written after it (R45).
+            val s = synchronized(this) {
+                if (!dirty) return
+                dirty = false
+                Stored(codes.toList(), replaced.toList())
+            }
+            if (!JsonFile(f).write(Stored.serializer(), json, s)) synchronized(this) { dirty = true }
+        }
     }
+
+    /** One save at a time, so an older copy never lands after a newer one. */
+    private val writing = Any()
 
     @Synchronized
     fun reset() {
