@@ -211,6 +211,48 @@ class GlideCommitTest {
     }
 
     @Test
+    fun aQuickSecondTapMovesTheTargetToTheWordTapped() {
+        glide("hello")
+        glide("world")
+        glide("again")
+        userMovesCursor(2)
+        assertEquals("hello", controller.targetText)
+        // Underlining "hello" left the cursor where it was; a tap a moment later is still the user's.
+        now += 100
+        ic.setSelection(8, 8)
+        controller.onSelectionChanged(2, 2, 8, 8, 0, 5)
+        assertEquals("world", controller.targetText)
+        assertEquals(TextInputController.arrangeBestMiddle(listOf("world")), strip)
+        assertEquals(6 to 11, ic.composingStart to ic.composingEnd)
+        // And one more, between two words: nothing is targeted and the underline goes.
+        now += 100
+        ic.setSelection(5, 5)
+        controller.onSelectionChanged(8, 8, 5, 5, 6, 11)
+        assertNull(controller.targetText)
+        assertEquals(-1, ic.composingStart)
+    }
+
+    @Test
+    fun aTappedWordIsReadBeforeItIsUnderlined() {
+        glide("hello")
+        glide("world")
+        glide("again")
+        userMovesCursor(2)
+        ic.calls.clear()
+        userMovesCursor(8)
+        assertEquals("world", controller.targetText)
+        // A busy app answers questions only after it has drawn the underline: nothing is asked after it, and
+        // the old word's underline is not removed first (another change for the app to draw).
+        assertEquals("setComposingRegion", ic.calls.last())
+        assertEquals(1, ic.calls.count { it != "read" })
+        // Nor do the letter prior and the caps mode ask, inside the word.
+        ic.calls.clear()
+        controller.refreshLetterPrior()
+        assertTrue(controller.cursorInTarget)
+        assertEquals(emptyList<String>(), ic.calls)
+    }
+
+    @Test
     fun aStaleTargetNeverCatchesAGlideAfterAQuickTapElsewhere() {
         glide("hello")
         glide("world")
@@ -220,6 +262,59 @@ class GlideCommitTest {
         ic.setSelection(8, 8)
         glide("would")
         assertEquals("hello would", ic.toString())
+    }
+
+    @Test
+    fun backspaceAfterAGlideOffersItsNextReadingsAndAPickGoesWhereItWas() {
+        glide("hello")
+        glide("world", runnersUp = listOf("would", "word", "worlds"))
+        controller.backspace()
+        assertEquals("hello ", ic.toString())
+        assertEquals(TextInputController.arrangeBestMiddle(listOf("would", "word", "worlds")), strip)
+        controller.pickCandidate("word")
+        assertEquals("hello word", ic.toString())
+        // Counted as picked after deleting; the stroke meant the word picked, which is learned after "hello".
+        assertEquals(GlideOutcomes.REPLACED_PICKED_AFTER_DELETE to 5, replacements.single())
+        assertTrue(corrections.single().first === strokes["world"])
+        assertEquals(idx("word"), corrections.single().second)
+        assertTrue(learned.any { it.first == "word" && it.second == "hello" })
+        // A glide after it is a word of its own.
+        glide("again")
+        assertEquals("hello word again", ic.toString())
+    }
+
+    @Test
+    fun aDeletedGlidesOfferIsNotTakenOnceTheTextMoved() {
+        glide("hello")
+        glide("world", runnersUp = listOf("would", "word"))
+        controller.backspace()
+        userMovesCursor(5)
+        controller.pickCandidate("word")
+        assertEquals("hello ", ic.toString())
+        assertTrue(replacements.isEmpty())
+    }
+
+    @Test
+    fun typingAfterADeletedGlideEndsItsOffer() {
+        glide("hello")
+        glide("world", runnersUp = listOf("would", "word"))
+        controller.backspace()
+        val offer = strip
+        type("w")
+        assertTrue(strip != offer)
+        // The word typed is the replacement, counted as another word.
+        type("o ")
+        assertEquals("hello wo ", ic.toString())
+        assertEquals(GlideOutcomes.REPLACED_OTHER, replacements.single().first)
+    }
+
+    @Test
+    fun aDeletedPhraseGlideOffersNothing() {
+        glide("hello")
+        glide("good", "morning")
+        controller.backspace()
+        assertEquals("hello ", ic.toString())
+        assertEquals(emptyList<String>(), strip)
     }
 
     @Test
@@ -716,6 +811,17 @@ class GlideCommitTest {
         controller.backspace()
         type("e ")
         assertEquals(listOf(GlideOutcomes.REPLACED_OFFERED to 2), replacements)
+    }
+
+    @Test
+    fun deletingTypedWordsAfterAGlideLeavesTheGlide() {
+        // B46: a typed word deleted after a glide took the glide out as deleted too (never learned, and the next
+        // word logged as its replacement).
+        glide("hello")
+        type("big ")
+        controller.backspaceWord()
+        leaveField()
+        assertEquals(listOf(GlideOutcomes.KEPT), outcomes)
     }
 
     @Test

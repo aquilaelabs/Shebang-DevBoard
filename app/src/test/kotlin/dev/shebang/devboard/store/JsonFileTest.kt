@@ -33,6 +33,30 @@ class JsonFileTest {
     }
 
     @Test
+    fun aWriteThatFailsSaysSoAndLeavesTheDocument() {
+        // B43: a failed save threw on the keyboard's background thread and took the keyboard down.
+        store.write(Doc.serializer(), json, Doc(listOf("kept")))
+        val blocked = JsonFile(File(File(dir, "a-file").apply { writeText("") }, "doc.json"))
+        assertFalse(blocked.write(Doc.serializer(), json, Doc(listOf("lost"))))
+        assertTrue(store.write(Doc.serializer(), json, Doc(listOf("kept", "too"))))
+        assertEquals(Doc(listOf("kept", "too")), store.read(Doc.serializer(), json))
+    }
+
+    @Test
+    fun aStoreWhoseSaveFailedSavesAtTheNextTry() {
+        // The words learned are kept to save again, not marked saved when the write failed.
+        val parent = File(dir, "later")
+        parent.writeText("")
+        val words = dev.shebang.devboard.dict.PersonalWords(File(parent, "personal.json"))
+        words.learn("kubectl", null, false) { true }
+        words.save()
+        parent.delete()
+        parent.mkdirs()
+        words.save()
+        assertTrue(dev.shebang.devboard.dict.PersonalWords(File(parent, "personal.json")).knows("kubectl"))
+    }
+
+    @Test
     fun anUnreadableFileIsSetAsideAndTheNextSaveLeavesIt() {
         store.file.writeText("{\"words\": [\"kubec")
         assertNull(store.read(Doc.serializer(), json))

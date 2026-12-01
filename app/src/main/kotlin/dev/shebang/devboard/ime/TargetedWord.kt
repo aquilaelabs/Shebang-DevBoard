@@ -29,7 +29,8 @@ internal class TargetedWord(private val host: Host) {
     /**
      * The word the user pointed at. [at] is the cursor (or selection start) where it was found, -1 when not
      * known; [before] of its letters lie before the cursor and [after] after it, or it is the selection
-     * ([selection]). [glided] is the same word as glided lately, when it was.
+     * ([selection]). [glided] is the same word as glided lately, when it was. [underlined] once the field was
+     * asked to underline it, which happens after the strip shows it.
      */
     class Target(
         val text: String,
@@ -38,7 +39,7 @@ internal class TargetedWord(private val host: Host) {
         val after: Int,
         val selection: Boolean,
         val glided: GlidedWord?,
-        val underlined: Boolean,
+        var underlined: Boolean,
     ) {
         /** Whether the word begins a sentence, set when the target is found. */
         var sentenceStart = false
@@ -50,10 +51,15 @@ internal class TargetedWord(private val host: Host) {
     /** Counts targets, so alternatives worked out for an older one are not shown. */
     private var generation = 0
 
-    /** [t] is the target: shown in the middle of the strip with its own runners-up if it was glided, else suggestions. */
-    fun set(t: Target) {
+    /**
+     * [t] is the target: shown in the middle of the strip with its own runners-up if it was glided, else
+     * suggestions. It takes the old target's place without removing its underline: the caller underlines the
+     * new word in its stead, or [drop]s. [before] is the text before its first letter when the caller has read
+     * it already; otherwise it is asked for.
+     */
+    fun set(t: Target, before: CharSequence? = null) {
         current = t
-        host.connection()?.let { t.sentenceStart = GlideText.contextWord(textBefore(it)) == GlideText.SENTENCE_START }
+        (before ?: host.connection()?.let { textBefore(it) })?.let { t.sentenceStart = GlideText.contextWord(it) == GlideText.SENTENCE_START }
         val gen = ++generation
         val dictionary = host.dictionary
         val glided = t.glided
@@ -75,10 +81,9 @@ internal class TargetedWord(private val host: Host) {
         val t = current ?: return
         current = null
         generation++
-        if (t.underlined) {
-            host.connection()?.finishComposingText()
-            host.ownEdit()
-        }
+        // Removing the underline leaves the cursor where it is, so the field's report of it is not taken for
+        // the keyboard's own edit: a tap right after it still counts.
+        if (t.underlined) host.connection()?.finishComposingText()
         host.ui.showCandidates(emptyList())
         host.ui.setComposing(host.isComposing)
     }
@@ -137,7 +142,7 @@ internal class TargetedWord(private val host: Host) {
         host.ui.setComposing(true)
     }
 
-    private companion object {
+    companion object {
         /** Characters read before the target for the word before it. */
         const val CONTEXT_CHARS = 64
     }

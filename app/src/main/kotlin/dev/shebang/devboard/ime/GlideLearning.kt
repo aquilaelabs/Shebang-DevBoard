@@ -139,12 +139,17 @@ internal class GlideLearning(
         return count
     }
 
-    /** Up to [n] held words, newest first, were deleted: unlearned. */
-    fun deleteHeld(n: Int) {
-        repeat(minOf(n, held.size)) {
-            val w = held.last()
+    /**
+     * Words were deleted ([words], newest first): the held glided words among them, the newest held first, are
+     * unlearned. A word that is not the newest held one is a typed word and is passed over: deleting "big" typed
+     * after a glided "hello" took "hello" out as deleted and logged the next word as its replacement (B46).
+     */
+    fun deleteHeld(words: List<String>) {
+        for (text in words) {
+            val w = held.lastOrNull() ?: return
+            if (w.text != text) continue
             abandon(w, GlideOutcomes.DELETED)
-            deleted = if (n == 1 && deletions == 0) w else null
+            deleted = if (words.size == 1 && deletions == 0) w else null
         }
     }
 
@@ -161,12 +166,18 @@ internal class GlideLearning(
      * rephrase, or the glide was right), one the strip offered for it, or another word. Counts only, for the
      * diagnostics: whether a wrong short word's fix was a tap away (R23).
      */
-    fun replacedBy(text: String) {
+    fun replacedBy(text: String) = replaced(text, picked = false)
+
+    /** The glided word just deleted on its own was replaced by [text], picked from the readings the strip offered after it. */
+    fun pickedAfterDelete(text: String) = replaced(text, picked = true)
+
+    private fun replaced(text: String, picked: Boolean) {
         endDeleting()
         val d = deleted ?: return
         deleted = null
         if (text.isEmpty() || d.offered.isEmpty() || field().noPersonalizedLearning) return
         val how = when {
+            picked -> GlideOutcomes.REPLACED_PICKED_AFTER_DELETE
             text.equals(d.text, ignoreCase = true) -> GlideOutcomes.REPLACED_SAME
             d.offered.any { it.equals(text, ignoreCase = true) } -> GlideOutcomes.REPLACED_OFFERED
             else -> GlideOutcomes.REPLACED_OTHER

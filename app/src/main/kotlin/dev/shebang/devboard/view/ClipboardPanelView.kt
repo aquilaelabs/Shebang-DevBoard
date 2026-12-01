@@ -8,13 +8,15 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.annotation.StringRes
 import dev.shebang.devboard.ime.ClipboardHistory
+import dev.shebang.devboard.ime.EnterKind
 import dev.shebang.devboard.R
 
 /**
  * The clipboard panel: shown in place of the keys when the terminal bar's Clipboard item is tapped. The text
  * copied lately, newest first and pinned first: tap a copy to paste it, pin it to keep it, or remove it;
- * Clear forgets everything not pinned. The ABC, space and backspace row along the bottom.
+ * Clear forgets everything not pinned. The ABC, space, backspace and Enter row along the bottom.
  */
 class ClipboardPanelView(context: Context) : LinearLayout(context) {
 
@@ -33,7 +35,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
     private val header = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private val list = LinearLayout(context).apply { orientation = VERTICAL }
     private val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER }
-    private val bottom = LinearLayout(context).apply { orientation = HORIZONTAL }
+    private val bottom = PanelKeyRow(context) { listener }
     private var items: List<ClipboardHistory.Item> = emptyList()
 
     init {
@@ -41,7 +43,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         addView(header, LayoutParams(LayoutParams.MATCH_PARENT, (40 * density).toInt()))
         scroll.addView(list, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, (48 * density).toInt()))
+        addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, (PanelKeyRow.ROW_DP * density).toInt()))
     }
 
     fun setTheme(t: KeyboardTheme) {
@@ -49,8 +51,11 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         setBackgroundColor(t.background)
         buildHeader()
         rebuild()
-        PanelKeys.fill(bottom, t) { listener }
+        bottom.setTheme(t)
     }
+
+    /** The field's Enter: the bottom-right key does what the keyboard's Enter does there. */
+    fun setEnter(kind: EnterKind, @StringRes spoken: Int) = bottom.setEnter(kind, spoken)
 
     /** Shows [items] (newest first, pinned first) from the top. */
     fun show(items: List<ClipboardHistory.Item>) {

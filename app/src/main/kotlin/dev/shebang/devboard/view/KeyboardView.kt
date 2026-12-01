@@ -156,7 +156,7 @@ class KeyboardView(context: Context) : View(context) {
             override val isAlternates get() = popup.isAlternates
             override fun showPreview(key: Key, label: String) = popup.showPreview(this@KeyboardView, key, label)
             override fun showAlternates(key: Key, alternates: List<String>) = popup.showAlternates(this@KeyboardView, key, alternates)
-            override fun updateSelection(x: Float) = popup.updateSelection(x)
+            override fun updateSelection(x: Float, y: Float) = popup.updateSelection(x, y)
             override fun clearSelection() = popup.clearSelection()
             override fun selectedAlternate() = popup.selectedAlternate()
             override fun dismiss() = popup.dismiss()
@@ -351,10 +351,12 @@ class KeyboardView(context: Context) : View(context) {
                 val label = if (shifted) key.shiftedLabel else key.label
                 val scale = if (label.length > 1) 0.7f else 1f
                 drawLabel(canvas, label, fg, scale)
-                // Letters show their first alternate; so do code mode's keys (5 holds %, 6 holds ^).
+                // Letters show their first alternate; so do code mode's keys (5 holds %, 6 holds ^). Shifted, a
+                // letter's long-press row is its capital accents, so the hint is the first of those (B53).
                 if (key.alternates.isNotEmpty() && (key.letter != 0.toChar() || geometry?.layout?.mode == "code")) {
                     hintPaint.color = theme.keyTextSecondary
-                    canvas.drawText(key.alternates[0], rect.right - 5 * density, rect.top + hintSize + 3 * density, hintPaint)
+                    val hint = if (shifted && key.letter != 0.toChar()) key.shiftedAlternates[0] else key.alternates[0]
+                    canvas.drawText(hint, rect.right - 5 * density, rect.top + hintSize + 3 * density, hintPaint)
                 }
             }
         }

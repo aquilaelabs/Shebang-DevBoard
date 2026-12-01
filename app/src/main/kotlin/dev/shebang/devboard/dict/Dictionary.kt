@@ -139,10 +139,10 @@ class Dictionary(
         return Dictionary(w as Array<String>, l as Array<String>, t, p)
     }
 
-    /** This dictionary without [remove] (exact spellings), in the same order. */
-    fun withoutWords(remove: Set<String>): Dictionary {
-        if (remove.isEmpty()) return this
-        val keep = (0 until size).filter { words[it] !in remove }
+    /** This dictionary without [remove] (exact spellings) and the [blocked] words, in the same order. */
+    fun withoutWords(remove: Set<String>, blocked: BlockedWords = BlockedWords.NONE): Dictionary {
+        if (remove.isEmpty() && blocked.isEmpty) return this
+        val keep = (0 until size).filter { words[it] !in remove && !blocked.isBlockedLower(lower[it]) }
         if (keep.size == size) return this
         return Dictionary(
             Array(keep.size) { words[keep[it]] }, Array(keep.size) { lower[keep[it]] }, IntArray(keep.size) { tiers[keep[it]] },
@@ -184,6 +184,13 @@ class Dictionary(
             val p = ByteArray(total)
             val at = IntArray(nonEmpty.size)
             val seen = HashSet<String>(total * 2)
+            // A pack the user turned on that writes a word with its own capitals ("OS") is how the user wants it:
+            // the regular words' other capitalised spelling of it (SCOWL's symbol for osmium, "Os", which ranks
+            // commoner and so was written instead) gives way. An all-lowercase spelling stays: "ram" and "RAM".
+            val packCapitals = HashSet<String>()
+            for (d in nonEmpty) for (i in 0 until d.size) {
+                if (WordPacks.keepsTypedForm(d.packs[i].toInt()) && d.words[i] != d.lower[i]) packCapitals.add(d.lower[i])
+            }
             var n = 0
             while (true) {
                 // The next entry in search order among the parts' heads; ties go to the earlier part.
@@ -195,6 +202,7 @@ class Dictionary(
                 if (best < 0) break
                 val d = nonEmpty[best]
                 val i = at[best]++
+                if (d.packs[i].toInt() == WordPacks.REGULAR && d.words[i] != d.lower[i] && d.lower[i] in packCapitals) continue
                 if (!seen.add(d.words[i])) continue
                 w.add(d.words[i])
                 l.add(d.lower[i])

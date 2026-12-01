@@ -35,21 +35,50 @@ class LexiconTrie private constructor(
 
         /**
          * Collapsed a-z key sequence of a lowercase word into [out]; returns its length, or -1 when the word
-         * has a character other than a-z and the apostrophe.
+         * has a character no key gives. An accented letter is glided on its base letter's key ("café" as
+         * c-a-f-e, ß as s-s), as it is typed by long-pressing that key: such words could not be glided at all
+         * (B49). Plain a-z takes no lookup and allocates nothing; this runs for every candidate of a glide.
          */
         fun keySequence(lower: String, out: IntArray): Int {
             var n = 0
             var prev = -1
             for (ch in lower) {
                 if (ch == '\'') continue
-                if (ch !in 'a'..'z') return -1
-                val c = ch - 'a'
-                if (c == prev) continue
-                if (n >= out.size) return -1
-                out[n++] = c
-                prev = c
+                if (ch in 'a'..'z') {
+                    val c = ch - 'a'
+                    if (c == prev) continue
+                    if (n >= out.size) return -1
+                    out[n++] = c
+                    prev = c
+                    continue
+                }
+                // The same, for each base letter of an accented one.
+                val base = BASE_LETTERS[ch] ?: return -1
+                for (b in base) {
+                    val c = b - 'a'
+                    if (c == prev) continue
+                    if (n >= out.size) return -1
+                    out[n++] = c
+                    prev = c
+                }
             }
             return n
+        }
+
+        /**
+         * The base letters of the Latin letters with diacritics (é -> e, ñ -> n, ł -> l) and of the ligatures
+         * (ß -> ss, æ -> ae, œ -> oe), lowercase, for [keySequence]. Built once.
+         */
+        private val BASE_LETTERS: Map<Char, String> by lazy {
+            val m = HashMap<Char, String>()
+            for (c in '\u00C0'..'\u024F') {
+                val lower = c.lowercaseChar()
+                val base = java.text.Normalizer.normalize(lower.toString(), java.text.Normalizer.Form.NFD).filter { it in 'a'..'z' }
+                if (base.isNotEmpty()) m[lower] = base
+            }
+            m['ß'] = "ss"; m['æ'] = "ae"; m['œ'] = "oe"; m['ø'] = "o"; m['đ'] = "d"; m['ł'] = "l"
+            m['þ'] = "th"; m['ð'] = "d"; m['ı'] = "i"; m['ŋ'] = "n"
+            m
         }
 
         fun build(dictionary: Dictionary, lm: NgramModel): LexiconTrie {

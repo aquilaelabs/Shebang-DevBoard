@@ -92,6 +92,8 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
     private var spaceCheckPending = false
     private lateinit var text: TextInputController
     private val main = Handler(Looper.getMainLooper())
+    /** Reads repeated within one event come from here (B29). */
+    private val reads = ReadCache { main.postAtFrontOfQueue(it) }
     private val background = Executors.newSingleThreadExecutor { r -> Thread(r, "devboard-bg").apply { isDaemon = true } }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var settingsJob: Job? = null
@@ -198,7 +200,7 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         feedback = Feedback(this)
         spaceHabit = SpaceHabit.get(filesDir)
         glideOutcomes = GlideOutcomes.get(filesDir)
-        text = TextInputController({ currentInputConnection }, this, background, main, this)
+        text = TextInputController({ reads.wrap(currentInputConnection) }, this, background, main, this)
         // Identifiers from the text are scored against a glide on the current key layout.
         text.identifierScorer = { stroke, letters -> geometry?.let { PathMatch.cost(glideModelFor(it), stroke, letters) } }
         // Names the user kept joined at a full stop ("n.m") stay joined.
@@ -509,12 +511,14 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        reads.forget()
         if (!restarting) closePanels()
         val wasTerminal = field.isTerminal
         field = FieldInfo.from(info)
         RecentFields.record(info, field)
         text.startInput(field)
         keyboard?.enterKind = field.enterKind
+        panelsEnter()
         keyboard?.enterSpoken = field.enterSpoken
         val app = info?.packageName.orEmpty()
         if (app != currentApp) {
@@ -536,11 +540,18 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
             if (languageLoader.packsVersion != languageLoader.packs.version) languageLoader.reloadBase()
             else if (it.vocabularyVersion != personal.vocabularyVersion || it.removedVersion != languageLoader.removedWords.version) languageLoader.rebuild()
         }
-        modifiers.clearAll()
-        strip?.bar?.updateModifiers(modifiers)
-        keyboard?.setShift(ShiftState.OFF, notify = false)
-        autoShifted = false
-        rebuildGeometry()
+        // A field restarted in place with the same keys (an app re-describing its box as the user types) keeps
+        // caps lock, the sticky modifiers and a key or glide under way: resetting them turned caps-locked "NASA"
+        // into "Nasa" and dropped a fast typist's next key, already down (B51). A new field, or one that now
+        // needs other keys, starts afresh.
+        val sameKeys = restarting && geometry?.let { it.layout === currentLayout() && it.variant == field.variant } == true
+        if (!sameKeys) {
+            modifiers.clearAll()
+            strip?.bar?.updateModifiers(modifiers)
+            keyboard?.setShift(ShiftState.OFF, notify = false)
+            autoShifted = false
+            rebuildGeometry()
+        }
         if (field.allowsComposing) languageLoader.ensureLoading()
         applyPendingBundle()
         updateAutoCaps()
@@ -597,10 +608,13 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         }
     }
 
-    /** Offers a chip for pasting text copied in the last few minutes (not in terminals). */
-    private fun updateClipChip() {
+    /**
+     * Offers a chip for pasting text copied in the last few minutes (not in terminals); [inPair] when a bracket
+     * or quote pair was just put down, which offers a clip that typing set aside again.
+     */
+    private fun updateClipChip(inPair: Boolean = false) {
         val s = strip ?: return
-        val offer = if (field.isTerminal) null else clipChip.offer(masked = field.isPassword)
+        val offer = if (field.isTerminal) null else clipChip.offer(masked = field.isPassword, inPair = inPair)
         clipOffer = offer
         if (offer == null) {
             s.setClip(null)
@@ -643,6 +657,8 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        // The field moved the cursor or changed its text: nothing read before holds.
+        reads.forget()
         text.onSelectionChanged(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         text.refreshLetterPrior()
         // Mid-word the caps mode cannot change; asking the editor (an IPC) is only worth it at a boundary.
@@ -710,7 +726,7 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         return true
     }
 
-    private val ic: InputConnection? get() = currentInputConnection
+    private val ic: InputConnection? get() = reads.wrap(currentInputConnection)
 
     private fun updateAutoCaps() {
         val k = keyboard ?: return
@@ -722,7 +738,10 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
             return
         }
         if (k.shiftState == ShiftState.LOCKED) return
-        val caps = ic?.getCursorCapsMode(field.inputType) ?: 0
+        // Inside a word the user pointed at, the field would answer that no capital is due (unless it wants
+        // every letter in capitals); asking would wait on the word's underline, with the strip not yet drawn.
+        val allCaps = field.inputType and android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS != 0
+        val caps = if (text.cursorInTarget && !allCaps) 0 else ic?.getCursorCapsMode(field.inputType) ?: 0
         // "Hello." with its space still owed is a sentence's end too, though the field sees no space yet.
         val capsField = field.inputType and (android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS) != 0
         if (caps != 0 || (capsField && text.sentenceStartOwed)) {
@@ -1112,11 +1131,18 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         updateSettings { it.copy(oneHanded = false) }
     }
 
+    /** The panels' Enter does what the keyboard's does in this field, and wears its glyph. */
+    private fun panelsEnter() {
+        emojiPanel?.setEnter(field.enterKind, field.enterSpoken)
+        clipPanel?.setEnter(field.enterKind, field.enterSpoken)
+    }
+
     /** The emoji panel in place of the keys, the keyboard's height; the list is read once, off the main thread. */
     private fun openEmoji() {
         val k = keyboard ?: return
         val e = emojiPanel ?: return
         text.finishComposing()
+        panelsEnter()
         loadEmoji(e)
         val height = keysHeight()
         clipPanel?.visibility = View.GONE
@@ -1151,6 +1177,7 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         val k = keyboard ?: return
         val cp = clipPanel ?: return
         text.finishComposing()
+        panelsEnter()
         val height = keysHeight()
         emojiPanel?.visibility = View.GONE
         cp.layoutParams = cp.layoutParams.apply { this.height = height }
@@ -1268,6 +1295,13 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         afterEdit()
     }
 
+    override fun onPanelEnter() {
+        feedback.keyPress(KeyAction.ENTER)
+        if (sendWithStickyModifiers(KeyEvent.KEYCODE_ENTER)) return
+        text.enter()
+        afterEdit()
+    }
+
     override fun onPanelClose() {
         feedback.keyPress()
         closePanels()
@@ -1300,6 +1334,11 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
     }
 
     override fun wordStarted() = retireClipOffer()
+
+    // A pair's insides are where a paste goes: the chip comes back for a clip typing put away.
+    override fun pairOpened() {
+        if (clipOffer == null) updateClipChip(inPair = true)
+    }
 
     override fun showEmails(addresses: List<String>) {
         val s = strip ?: return
@@ -1341,10 +1380,13 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         }
     }
 
-    /** Typing or gliding a word: the paste chip has had its chance and does not come back for this clip. */
+    /**
+     * Typing or gliding a word: the paste chip has had its chance and goes, coming back for this clip only
+     * inside a bracket or quote pair put down ([pairOpened]).
+     */
     private fun retireClipOffer() {
         val offer = clipOffer ?: return
-        clipChip.markHandled(offer.stamp)
+        clipChip.setAside(offer.stamp)
         clipOffer = null
         strip?.setClip(null)
     }

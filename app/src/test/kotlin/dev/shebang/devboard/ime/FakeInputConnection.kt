@@ -25,11 +25,15 @@ class FakeInputConnection(initial: String = "") : InputConnection {
 
     override fun toString() = text.toString()
 
-    override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence = text.substring(maxOf(0, cursor - n), cursor)
+    /** The keyboard's questions ("read") and underline changes, in order, for tests of what waits on what. */
+    val calls = ArrayList<String>()
+
+    override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence = text.substring(maxOf(0, cursor - n), cursor).also { calls += "read" }
     private val afterSelection get() = if (selectionEnd > cursor) selectionEnd else cursor
-    override fun getTextAfterCursor(n: Int, flags: Int): CharSequence = text.substring(afterSelection, minOf(text.length, afterSelection + n))
-    override fun getSelectedText(flags: Int): CharSequence? = if (selectionEnd > cursor) text.substring(cursor, selectionEnd) else null
-    override fun getCursorCapsMode(reqModes: Int): Int = 0
+    override fun getTextAfterCursor(n: Int, flags: Int): CharSequence =
+        text.substring(afterSelection, minOf(text.length, afterSelection + n)).also { calls += "read" }
+    override fun getSelectedText(flags: Int): CharSequence? = (if (selectionEnd > cursor) text.substring(cursor, selectionEnd) else null).also { calls += "read" }
+    override fun getCursorCapsMode(reqModes: Int): Int = 0.also { calls += "read" }
     override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? = null
 
     /** How many times text was deleted around the cursor: a page that mirrors edits sees each as one backspace. */
@@ -69,12 +73,14 @@ class FakeInputConnection(initial: String = "") : InputConnection {
     }
 
     override fun setComposingRegion(start: Int, end: Int): Boolean {
+        calls += "setComposingRegion"
         composingStart = start
         composingEnd = end
         return true
     }
 
     override fun finishComposingText(): Boolean {
+        calls += "finishComposingText"
         composingStart = -1
         composingEnd = -1
         return true

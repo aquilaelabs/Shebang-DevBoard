@@ -4,12 +4,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
+import android.os.Process
 import android.util.Log
 
 /**
@@ -33,8 +35,19 @@ class VoiceClient(private val context: Context, private val listener: Listener) 
     var active = false
         private set
 
-    private val replies = Messenger(object : Handler(Looper.getMainLooper()) {
+    /**
+     * The listening session the add-on's replies may be for. Each start opens one with its own reply channel
+     * ([replies]); once it is finished or cancelled its late replies are dropped: the last words of a dictation
+     * stopped just before the user moved on went into whatever field was current, and its late idle unbound the
+     * next session (B34).
+     */
+    private var session = 0
+    private var replies: Messenger? = null
+
+    private fun repliesFor(id: Int) = Messenger(object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(msg: Message) {
+            // Only for the session under way, and only from the add-on itself (B35).
+            if (id != session || !fromAddOn(msg.sendingUid)) return
             when (msg.what) {
                 STATE -> {
                     listener.onVoiceState(msg.arg1, msg.arg2)
@@ -67,12 +80,27 @@ class VoiceClient(private val context: Context, private val listener: Listener) 
         }
     }
 
-    /** Whether the add-on is installed. */
-    fun installed(): Boolean = context.packageManager.queryIntentServices(intent, 0).isNotEmpty()
+    /**
+     * Whether the add-on is installed: an app that answers as Shebang Voice and is signed with this keyboard's
+     * key. Any app may take the add-on's package name; one signed otherwise could type into every field (B35).
+     */
+    fun installed(): Boolean = context.packageManager.queryIntentServices(intent, 0).isNotEmpty() && signedAsKeyboard()
+
+    private fun signedAsKeyboard(): Boolean =
+        runCatching { context.packageManager.checkSignatures(context.packageName, PACKAGE) == PackageManager.SIGNATURE_MATCH }.getOrDefault(false)
+
+    /** A reply from the add-on: this app, or one signed with its key (the add-on checks the keyboard the same way). */
+    private fun fromAddOn(uid: Int): Boolean =
+        uid == Process.myUid() || context.packageManager.checkSignatures(uid, Process.myUid()) == PackageManager.SIGNATURE_MATCH
 
     fun start() {
         if (active) return
+        if (!signedAsKeyboard()) {
+            listener.onVoiceError(ERROR_UNAVAILABLE)
+            return
+        }
         active = true
+        replies = repliesFor(session)
         if (service != null) {
             send(START)
             return
@@ -111,6 +139,9 @@ class VoiceClient(private val context: Context, private val listener: Listener) 
     private fun finish() {
         active = false
         startWhenBound = false
+        // The session is over: what the add-on still sends for it is dropped.
+        session++
+        replies = null
         if (bound) {
             runCatching { context.unbindService(connection) }
             bound = false

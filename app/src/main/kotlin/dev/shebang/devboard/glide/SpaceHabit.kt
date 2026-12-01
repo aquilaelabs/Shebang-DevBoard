@@ -70,8 +70,7 @@ class SpaceHabit(private val file: File?) {
     fun save() {
         val f = file ?: return
         if (!dirty) return
-        runCatching { JsonFile(f).write(Stored.serializer(), json, state) }
-        dirty = false
+        if (JsonFile(f).write(Stored.serializer(), json, state)) dirty = false
     }
 
     companion object {

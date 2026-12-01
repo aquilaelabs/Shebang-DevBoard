@@ -50,11 +50,15 @@ class SuggestionStripView(context: Context) : LinearLayout(context) {
         }
     }
 
-    /** One line across the whole strip: the words a glide will write if the finger lifts now. */
+    /**
+     * One line across the whole strip: the words a glide will write if the finger lifts now, or dictation's
+     * status. Not a word to pick: tapping it does nothing (a tap on "Listening — tap the mic to stop" wrote that
+     * line into the text, B37).
+     */
     fun showPreview(text: String) {
         setSideSlotsVisible(false)
         slots[1].text = text
-        values[1] = text
+        values[1] = null
         slots[1].setTextColor(theme.stripText)
         slots[1].setTypeface(null, android.graphics.Typeface.BOLD)
     }

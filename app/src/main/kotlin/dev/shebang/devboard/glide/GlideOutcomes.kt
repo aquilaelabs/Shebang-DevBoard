@@ -70,8 +70,7 @@ class GlideOutcomes(private val file: File?) {
     fun save() {
         val f = file ?: return
         if (!dirty) return
-        runCatching { JsonFile(f).write(Stored.serializer(), json, Stored(codes.toList(), replaced.toList())) }
-        dirty = false
+        if (JsonFile(f).write(Stored.serializer(), json, Stored(codes.toList(), replaced.toList()))) dirty = false
     }
 
     @Synchronized
@@ -142,7 +141,9 @@ class GlideOutcomes(private val file: File?) {
         const val REPLACED_SAME = 0
         const val REPLACED_OFFERED = 1
         const val REPLACED_OTHER = 2
-        private val REPLACED_NAMES = listOf("bySameWord", "byAWordTheStripOffered", "byAnotherWord")
+        /** Picked from the deleted word's next readings, which the strip offers right after the deletion (since 0.6.5). */
+        const val REPLACED_PICKED_AFTER_DELETE = 3
+        private val REPLACED_NAMES = listOf("bySameWord", "byAWordTheStripOffered", "byAnotherWord", "byAPickAfterDeleting")
         /** Where a replacement (not the same word) stood among the deleted glide's candidates by shape. */
         const val RANK_UNKNOWN = 0
         const val RANK_TOP_3 = 1

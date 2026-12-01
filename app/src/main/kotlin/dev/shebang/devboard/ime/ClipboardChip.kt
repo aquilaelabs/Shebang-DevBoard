@@ -4,7 +4,6 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.os.SystemClock
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -18,13 +17,15 @@ import dev.shebang.devboard.R
 
 /**
  * What the clipboard chip offers: text copied in the last few minutes that has not been pasted from the chip
- * or swiped away. Only the start of it is shown, and nothing of it when the copying app marked it sensitive
+ * or swiped away. Typing a word sets it aside, but a bracket or quote pair put down offers it again ([offer]). Only the start of it is shown, and nothing of it when the copying app marked it sensitive
  * (a password manager's copy) or the field is a password field. Read only while the keyboard is up.
  */
 class ClipboardChip(private val context: Context) {
     private val clipboard = context.getSystemService(ClipboardManager::class.java)
     /** The clip last pasted from the chip or swiped away, by its timestamp. */
     private var handled = Long.MIN_VALUE
+    /** The clip whose chip typing a word put away, by its timestamp: offered again only inside a new pair. */
+    private var setAside = Long.MIN_VALUE
     /** When this process saw the clipboard change, for clips whose own timestamp is not usable. */
     private var seenChangeAt = Long.MIN_VALUE
     private var seenStamp = Long.MIN_VALUE
@@ -49,12 +50,19 @@ class ClipboardChip(private val context: Context) {
         listener = null
     }
 
+    /**
+     * Whether the copying app marked the clip sensitive (a password manager's copy). Apps set the flag on every
+     * release, not only on Android 13, where it got its constant, and a clip's extras exist since Android 7: it
+     * is read on all of them (B42).
+     */
+    private fun isSensitive(desc: ClipDescription): Boolean = desc.extras?.getBoolean(EXTRA_IS_SENSITIVE) == true
+
     /** The text on the clipboard now, for the history; null when it is not text or the copying app marked it sensitive. */
     fun textToKeep(): String? {
         val cm = clipboard ?: return null
         val desc = cm.primaryClipDescription ?: return null
         if (!desc.hasMimeType("text/*")) return null
-        if (Build.VERSION.SDK_INT >= 33 && desc.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) return null
+        if (isSensitive(desc)) return null
         return cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
     }
 
@@ -62,7 +70,7 @@ class ClipboardChip(private val context: Context) {
     fun imageToKeep(): Pair<android.net.Uri, String>? {
         val cm = clipboard ?: return null
         val desc = cm.primaryClipDescription ?: return null
-        if (Build.VERSION.SDK_INT >= 33 && desc.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) return null
+        if (isSensitive(desc)) return null
         val mime = (0 until desc.mimeTypeCount).map { desc.getMimeType(it) }.firstOrNull { it.startsWith("image/") }
         val uri = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri ?: return null
         // The item's own type when the description only says image/*.
@@ -70,16 +78,19 @@ class ClipboardChip(private val context: Context) {
         return uri to type
     }
 
-    /** The clip to offer now, or null. [masked] hides its text (password fields). */
-    fun offer(masked: Boolean): Offer? {
+    /**
+     * The clip to offer now, or null. [masked] hides its text (password fields). [inPair]: a bracket or quote
+     * pair was just put down, where a paste is likely, so a clip that typing set aside is offered again.
+     */
+    fun offer(masked: Boolean, inPair: Boolean = false): Offer? {
         val cm = clipboard ?: return null
         val desc = cm.primaryClipDescription ?: return null
         if (!desc.hasMimeType("text/*")) return null
         val stamp = desc.timestamp
-        if (stamp == handled || !isFresh(stamp)) return null
+        if (stamp == handled || (stamp == setAside && !inPair) || !isFresh(stamp)) return null
         val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
         if (text.isNullOrBlank()) return null
-        val sensitive = Build.VERSION.SDK_INT >= 33 && desc.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
+        val sensitive = isSensitive(desc)
         val oneLine = text.replace(Regex("\\s+"), " ").trim()
         val preview = when {
             sensitive || masked -> "•".repeat(6)
@@ -99,6 +110,11 @@ class ClipboardChip(private val context: Context) {
     /** The chip was used or swiped away: this clip is not offered again. */
     fun markHandled(stamp: Long) {
         handled = stamp
+    }
+
+    /** A word was typed or glided while the chip was up: it goes, coming back only inside a new pair. */
+    fun setAside(stamp: Long) {
+        setAside = stamp
     }
 
     /** The chip: "Paste" and the start of the clip, styled like the bar's chips. */
@@ -127,6 +143,8 @@ class ClipboardChip(private val context: Context) {
     }
 
     companion object {
+        /** ClipDescription.EXTRA_IS_SENSITIVE's value, which apps set before Android 13 gave it a name. */
+        private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
         /** How long after a copy the chip offers it. */
         const val FRESH_MS = 3 * 60_000L
         const val PREVIEW_CHARS = 28

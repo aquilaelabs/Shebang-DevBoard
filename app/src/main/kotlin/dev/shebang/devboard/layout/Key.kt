@@ -17,10 +17,10 @@ class Key(
     val centerY: Float = (top + bottom) / 2f
     val label: String = def.label ?: def.text ?: ""
     /** Uppercase label/text used while shifted. Precomputed so drawing allocates nothing. */
-    val shiftedLabel: String = if (def.isLetter) label.uppercase() else label
-    val shiftedText: String? = if (def.isLetter) def.text!!.uppercase() else def.text
+    val shiftedLabel: String = if (def.isLetter) capital(label) else label
+    val shiftedText: String? = if (def.isLetter) capital(def.text!!) else def.text
     /** Alternates shown while shifted (uppercase accents); digits and symbols are unchanged. */
-    val shiftedAlternates: List<String> = if (def.isLetter) alternates.map { it.uppercase() } else alternates
+    val shiftedAlternates: List<String> = if (def.isLetter) alternates.map(::capital) else alternates
     /** The lowercase letter this key types, or 0 when it is not a letter key. Used by glide. */
     val letter: Char = if (def.isLetter) def.text!![0].lowercaseChar() else 0.toChar()
     val action: KeyAction = def.keyAction
@@ -41,5 +41,10 @@ class Key(
             else -> 0f
         }
         return dx * dx + dy * dy
+    }
+
+    private companion object {
+        /** A letter's capital: ß is ẞ, one letter, not "SS" as String.uppercase() makes it (B53). */
+        fun capital(s: String): String = if (s == "ß") "ẞ" else s.uppercase()
     }
 }

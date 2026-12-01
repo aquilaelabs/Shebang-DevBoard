@@ -196,6 +196,76 @@ class NgramModel private constructor(
         return (-ln((c + (total - triKept[t] + types) * p2) / (total + types).toDouble())).toFloat()
     }
 
+    /**
+     * What [cost3] adds to [unigramCost] for a word never seen after context2 context1 (in the corpus's pairs and
+     * triples, or the user's own pairs): every word but [followers] costs exactly this much more here than
+     * overall, the share the context leaves to words it has not seen.
+     */
+    fun unseenCost(context2: Int, context1: Int): Float {
+        if (context1 == UNKNOWN) return 0f
+        var k = 1.0
+        val lmCtx = if (context1 == SENTENCE_START) 0 else lmIdOfWord[context1 - 1]
+        if (context1 == SENTENCE_START || lmCtx != 0) {
+            val total = data.ctxTotal[lmCtx]
+            val types = data.ctxTypes[lmCtx]
+            if (total > 0 && types > 0) k = (total - biKept[lmCtx] + types) / (total + types).toDouble()
+        }
+        val totals = personalCtxTotal
+        if (personalPairs != null && totals != null && context1 > 0) {
+            val ctxTotal = totals[context1 - 1]
+            if (ctxTotal > 0) k *= 1 - PERSONAL_MIX * minOf(1.0, ctxTotal / PERSONAL_CONTEXT_EVIDENCE)
+        }
+        val t = trigramIndex(context2, context1)
+        if (t >= 0) {
+            val total = data.triTotal[t]
+            val types = data.triTypes[t]
+            if (total > 0 && types > 0) k *= (total - triKept[t] + types) / (total + types).toDouble()
+        }
+        return (-ln(k)).toFloat()
+    }
+
+    /**
+     * The dictionary indices (every spelling) seen after context2 context1, in the corpus's pairs and triples
+     * or the user's own pairs: the only words whose [cost3] is not [unigramCost] plus [unseenCost].
+     */
+    fun followers(context2: Int, context1: Int): IntArray {
+        if (context1 == UNKNOWN) return IntArray(0)
+        val out = HashSet<Int>()
+        fun addSpellings(lm: Int) {
+            for (j in spellingOffsets[lm] until spellingOffsets[lm + 1]) out += spellings[j]
+        }
+        val t = trigramIndex(context2, context1)
+        if (t >= 0) for (i in data.triOffsets[t] until data.triOffsets[t + 1]) addSpellings(data.triFollowers[i])
+        val lmCtx = if (context1 == SENTENCE_START) 0 else lmIdOfWord[context1 - 1]
+        if (context1 == SENTENCE_START || lmCtx != 0) {
+            for (i in data.offsets[lmCtx] until data.offsets[lmCtx + 1]) addSpellings(data.followers[i])
+        }
+        val pairs = personalPairs
+        if (pairs != null && context1 > 0) {
+            pairs.forEachKey { key ->
+                if ((key ushr 32).toInt() == context1 - 1) out += (key and 0xFFFFFFFFL).toInt()
+            }
+        }
+        return out.toIntArray()
+    }
+
+    /** Every dictionary index of each LM id: [spellings] from [spellingOffsets] (lm) until [spellingOffsets] (lm + 1). */
+    private val spellingOffsets: IntArray by lazy {
+        val out = IntArray(data.vocab.size + 1)
+        for (lm in lmIdOfWord) if (lm > 0) out[lm + 1]++
+        for (i in 1 until out.size) out[i] += out[i - 1]
+        out
+    }
+    private val spellings: IntArray by lazy {
+        val out = IntArray(spellingOffsets.last())
+        val next = spellingOffsets.copyOf()
+        for (i in lmIdOfWord.indices) {
+            val lm = lmIdOfWord[i]
+            if (lm > 0) out[next[lm]++] = i
+        }
+        out
+    }
+
     /** The counts each context kept after pruning; totals are from before it. */
     private val biKept: LongArray by lazy { keptSums(data.offsets, data.counts) }
     private val triKept: LongArray by lazy { keptSums(data.triOffsets, data.triCounts) }
@@ -258,7 +328,9 @@ class NgramModel private constructor(
                 if ((key ushr 32).toInt() == context1 - 1) cands += (key and 0xFFFFFFFFL).toInt()
             }
         }
-        return cands.sortedBy { cost3(it, context2, context1) }.take(k).toIntArray()
+        // Each candidate's cost is worked out once, not at every comparison of the sort.
+        val costs = cands.associateWith { cost3(it, context2, context1) }
+        return cands.sortedBy { costs.getValue(it) }.take(k).toIntArray()
     }
 
     /** The dictionary index of an LM id (its first spelling), or null. */

@@ -71,6 +71,7 @@ class FieldTestActivity : ComponentActivity() {
             WEB_TERMINAL -> webPage("file:///android_asset/fieldtest/terminal.html")
             TERMINAL -> TerminalView(this)
             RESTARTING -> RestartingView(this)
+            SLOW -> edit(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, EditorInfo.IME_ACTION_UNSPECIFIED, SlowEditText(this))
             else -> error("unknown field $kind")
         }
         setContentView(fieldView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -136,7 +137,7 @@ class FieldTestActivity : ComponentActivity() {
     /** The field's text as the app holds it. Main thread. */
     private fun text(): String = editText?.text?.toString() ?: if (fieldView is WebView) webText else composeText.value
 
-    private fun edit(type: Int, action: Int) = EditText(this).apply {
+    private fun edit(type: Int, action: Int, view: EditText = EditText(this)) = view.apply {
         inputType = type
         // The test's typing must not teach the keyboard anything on a real phone.
         imeOptions = action or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
@@ -230,6 +231,23 @@ class FieldTestActivity : ComponentActivity() {
      * A browser engine's field, as Firefox's GeckoView gives one: focused, it first offers TYPE_NULL, then restarts
      * input in place as a text field (the keyboard sees restarting = true). What is typed is kept in [keys].
      */
+    /**
+     * A field in a heavy app (a long chat that lays itself out again on every change): each change to its text
+     * or underline holds the app's main thread for [SLOW_CHANGE_MS], and the keyboard's questions wait behind it.
+     */
+    private class SlowEditText(context: Context) : EditText(context) {
+        override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+            val ic = super.onCreateInputConnection(outAttrs) ?: return null
+            return object : android.view.inputmethod.InputConnectionWrapper(ic, false) {
+                private fun <T> slow(change: () -> T): T = change().also { Thread.sleep(SLOW_CHANGE_MS) }
+                override fun setComposingRegion(start: Int, end: Int) = slow { super.setComposingRegion(start, end) }
+                override fun finishComposingText() = slow { super.finishComposingText() }
+                override fun setComposingText(text: CharSequence?, newCursorPosition: Int) = slow { super.setComposingText(text, newCursorPosition) }
+                override fun commitText(text: CharSequence?, newCursorPosition: Int) = slow { super.commitText(text, newCursorPosition) }
+            }
+        }
+    }
+
     private inner class RestartingView(context: Context) : View(context) {
         private var text = false
 
@@ -298,6 +316,9 @@ class FieldTestActivity : ComponentActivity() {
         const val TERMINAL = "terminal"
         /** Opens as TYPE_NULL and restarts in place as a text field, as Firefox's fields do. */
         const val RESTARTING = "restarting"
+        /** A plain field whose app is slow to take each change ([SlowEditText]). */
+        const val SLOW = "slow"
+        const val SLOW_CHANGE_MS = 150L
         private const val WEB_STYLE = "width:100%;height:100vh;font-size:22px;box-sizing:border-box"
 
         fun actionName(id: Int) = when (id) {

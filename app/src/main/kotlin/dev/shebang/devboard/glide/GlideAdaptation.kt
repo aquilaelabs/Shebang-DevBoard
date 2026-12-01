@@ -106,8 +106,8 @@ class GlideAdaptation(
             glides = glides, corrections = corrections, budgetDay = budgetDay, budgetUsed = budgetUsed,
             snapshots = snapshots.toList(),
         )
-        JsonFile(f).write(Stored.serializer(), json, s)
-        dirty = false
+        // Kept unsaved when the write failed, to try again at the next save.
+        if (JsonFile(f).write(Stored.serializer(), json, s)) dirty = false
     }
 
     private fun state() = State(offU.toList(), offV.toList(), n.toList(), gU, gV, gN)
@@ -174,7 +174,9 @@ class GlideAdaptation(
     @Synchronized
     fun learn(observations: FloatArray, weight: Int = 1): Boolean {
         load()
-        if (meanDistance(observations) > MAX_GLIDE_MEAN) return false
+        // A reading that is not a number fails every comparison, and one would spread through every key's offset.
+        val mean = meanDistance(observations)
+        if (mean.isNaN() || mean > MAX_GLIDE_MEAN) return false
         val day = today()
         if (day != budgetDay) {
             // A new day: keep where things stood before it, for going back.
@@ -192,7 +194,7 @@ class GlideAdaptation(
             val du = observations[i + 1]
             val dv = observations[i + 2]
             i += 3
-            if (c !in 0..25 || kotlin.math.abs(du) > OUTLIER || kotlin.math.abs(dv) > OUTLIER) continue
+            if (c !in 0..25 || !du.isFinite() || !dv.isFinite() || kotlin.math.abs(du) > OUTLIER || kotlin.math.abs(dv) > OUTLIER) continue
             // Where this user actually touches the key, relative to its centre.
             val au = eff[c] + du
             val av = eff[26 + c] + dv

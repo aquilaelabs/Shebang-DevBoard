@@ -172,7 +172,8 @@ authorization of the copyright holder.
   not kept in git), the speech model the Shebang Voice add-on ships with.
 - Source: OpenAI Whisper, <https://github.com/openai/whisper>; converted and quantised to 5 bits by the
   whisper.cpp project, <https://huggingface.co/ggerganov/whisper.cpp>, downloaded 2026-10-01.
-- Licence: MIT (Whisper's weights and code; the whisper.cpp model repository states MIT).
+- Licence: MIT (Whisper's weights and code; the whisper.cpp model repository states MIT); the full text is
+  under "Licence texts" below.
 
 ### LibriSpeech (test-clean)
 - Used for: measuring the Shebang Voice add-on's word error rate and speed on a device (`WerTest`), which
@@ -240,14 +241,14 @@ other artwork are original to this project.
 |---|---|---|
 | Kotlin standard library and coroutines (JetBrains) | 2.4.20 / 1.11.0 | language runtime, background work |
 | kotlinx.serialization JSON (JetBrains) | 1.11.0 | layout and bar JSON |
-| AndroidX Core KTX | 1.18.0 | PathParser, ContextCompat |
-| AndroidX Activity Compose | 1.12.4 | settings app |
-| AndroidX Lifecycle Runtime Compose | 2.10.0 | settings app |
-| Jetpack Compose (BOM 2026.06.01) incl. Material 3 | 1.11.x / 1.4.0 | settings app only |
+| AndroidX Core KTX | 1.19.1 | PathParser, ContextCompat |
+| AndroidX Activity Compose | 1.13.0 | settings app |
+| AndroidX Lifecycle Runtime Compose | 2.11.0 | settings app |
+| Jetpack Compose (BOM 2026.09.00) incl. Material 3 | 1.11.x / 1.4.0 | settings app only |
 | AndroidX DataStore Preferences | 1.2.1 | settings storage |
 | AndroidX Autofill | 1.3.0 | the style autofill services read to draw their chips in the strip |
 | AndroidX CustomView | 1.2.0 | ExploreByTouchHelper: the keys for TalkBack and other screen readers |
-| whisper.cpp and ggml (The ggml authors), MIT | 1.9.4 | the Shebang Voice add-on's speech engine, vendored and trimmed to the CPU build in `voice/src/main/cpp/whisper.cpp` (see `VENDORED.md` there) |
+| whisper.cpp and ggml (The ggml authors), MIT (full text under "Licence texts") | 1.9.4 | the Shebang Voice add-on's speech engine, vendored and trimmed to the CPU build in `voice/src/main/cpp/whisper.cpp` (see `VENDORED.md` there) |
 | AndroidX Test runner and JUnit extension | 1.7.0 / 1.3.0 | device tests of the add-on only, not shipped |
 | JUnit 4 (Eclipse Public License 1.0) | 4.13.2 | unit tests only, not shipped |
 | xterm.js (The xterm.js authors, SourceLair, Christopher Jeffrey), MIT | 5.5.0 | device tests only: a web terminal page in the debug build's test screen (`app/src/debug/assets/fieldtest`), not in release builds |
@@ -276,3 +277,60 @@ The implementations are original; they follow these published methods:
   to Improve Language Models", EACL 2017).
 - Word statistics: Witten-Bell smoothing (Ian H. Witten and Timothy C. Bell, IEEE Transactions on
   Information Theory, 1991).
+
+## Licence texts
+
+The MIT licence asks that its notice go with every copy. Both apps carry this file (Settings > About in the
+keyboard; the Shebang Voice add-on's assets).
+
+### whisper.cpp and ggml
+
+```
+MIT License
+
+Copyright (c) 2023-2026 The ggml authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### OpenAI Whisper (the speech model's weights)
+
+```
+MIT License
+
+Copyright (c) 2022 OpenAI
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

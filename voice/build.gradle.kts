@@ -85,3 +85,28 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
 }
+
+/**
+ * The licence, the third-party notices (whisper.cpp's and Whisper's MIT texts among them, which must go with
+ * every copy) and the privacy policy, copied into the add-on's assets as the keyboard copies them for its About
+ * page. The add-on shipped without them before (B55).
+ */
+abstract class CopyNotices : DefaultTask() {
+    @get:InputFiles abstract val docs: ConfigurableFileCollection
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile.resolve("about")
+        out.mkdirs()
+        docs.forEach { it.copyTo(out.resolve(it.name), overwrite = true) }
+    }
+}
+
+val copyNotices = tasks.register<CopyNotices>("copyNotices") {
+    docs.from(rootProject.file("LICENSE"), rootProject.file("THIRD_PARTY_NOTICES.md"), rootProject.file("PRIVACY.md"))
+}
+
+androidComponents {
+    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(copyNotices, CopyNotices::outputDir) }
+}

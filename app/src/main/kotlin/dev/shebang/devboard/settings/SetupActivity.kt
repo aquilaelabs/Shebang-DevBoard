@@ -39,7 +39,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,10 +49,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.res.stringResource
 import dev.shebang.devboard.R
 
@@ -77,18 +76,15 @@ fun SetupScreen(onOpenSettings: () -> Unit) {
     val context = LocalContext.current
     var status by remember { mutableStateOf(ImeStatus.check(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) status = ImeStatus.check(context)
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    // The system sends no broadcast when the keyboard is enabled or picked, so poll while visible.
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1000)
-            status = ImeStatus.check(context)
+    // The system sends no broadcast when the keyboard is enabled or picked, so poll, but only while the screen
+    // is in front: it runs in the keyboard's own process, which Android does not freeze, and each check is a
+    // call to the system on the thread that draws the keys (B50). Checked at once on coming back, too.
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                status = ImeStatus.check(context)
+                delay(1000)
+            }
         }
     }
     var testText by remember { mutableStateOf("") }
