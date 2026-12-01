@@ -92,7 +92,7 @@ class VoiceService : Service() {
      * the add-on crashing at every tap (B36).
      */
     private fun loadModel(): Whisper? =
-        runCatching { Whisper.load(Models.file(this).path, applicationInfo.nativeLibraryDir, flashAttn = true) }
+        runCatching { Whisper.load(Models.source(this), applicationInfo.nativeLibraryDir, flashAttn = true) }
             .onFailure { Log.e(TAG, "speech model not loaded", it) }.getOrNull()
 
     /** Signed with the same key as this add-on (the keyboard), or this app itself. */

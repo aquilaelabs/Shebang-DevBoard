@@ -5,6 +5,13 @@
 ### Changed
 
 - Settings → About's source link, the Voice download link and the privacy policy point to GitHub again, where the project is back from forge.nuffle.me (f6a15d3)
+- The keyboard starts sooner and uses less memory: its word statistics load in one pass, and an index only the tests used is no longer built at every start (6aa1ad6)
+- Typing never waits for learned words to be saved, and the keyboard does no work while it is hidden; the paste chip reads only the start of a long copy (6aa1ad6)
+- Shebang Voice reads its speech model straight from the app instead of keeping a second 57 MB copy in its storage, and both apps' downloads are smaller (6aa1ad6)
+
+### Fixed
+
+- After tapping into a word to redo it and then tapping somewhere else, the next glide goes where you tapped instead of jumping back to replace that word; this happened in browsers and web apps that restart the keyboard as you tap (6aa1ad6)
 
 ## 0.6.8: 2026-11-24
 

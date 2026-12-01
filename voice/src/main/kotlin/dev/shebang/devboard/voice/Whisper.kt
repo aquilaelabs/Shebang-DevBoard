@@ -30,13 +30,16 @@ class Whisper private constructor(private var handle: Long) : Closeable {
          * Loads the model file at [path]; null when it cannot be read as a Whisper model. [libDir] is the app's
          * native library folder, where phones find the CPU variants of the engine.
          */
-        fun load(path: String, libDir: String, flashAttn: Boolean = false): Whisper? =
-            nativeInit(path, libDir, flashAttn).takeIf { it != 0L }?.let { Whisper(it) }
+        fun load(path: String, libDir: String, flashAttn: Boolean = false): Whisper? = load(Models.Source(path, 0L, -1L), libDir, flashAttn)
+
+        /** Loads the model from [source]: a stretch of a file, such as the asset inside the add-on's APK. */
+        fun load(source: Models.Source, libDir: String, flashAttn: Boolean = false): Whisper? =
+            nativeInit(source.path, source.offset, source.length, libDir, flashAttn).takeIf { it != 0L }?.let { Whisper(it) }
 
         /** Big cores only, roughly: half the processors, at least two, at most four. */
         fun defaultThreads(): Int = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
 
-        @JvmStatic private external fun nativeInit(path: String, libDir: String, flashAttn: Boolean): Long
+        @JvmStatic private external fun nativeInit(path: String, offset: Long, length: Long, libDir: String, flashAttn: Boolean): Long
         @JvmStatic private external fun nativeFree(handle: Long)
         @JvmStatic private external fun nativeTranscribe(handle: Long, samples: FloatArray, threads: Int, audioCtx: Int, fallback: Boolean): String?
     }

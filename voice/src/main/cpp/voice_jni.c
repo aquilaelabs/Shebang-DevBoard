@@ -2,6 +2,8 @@
 #include <jni.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
+#include <sys/types.h>
 #include <android/log.h>
 #include "whisper.h"
 #include "ggml-backend.h"
@@ -14,8 +16,34 @@ static void log_to_logcat(enum ggml_log_level level, const char *text, void *use
     if (level >= GGML_LOG_LEVEL_WARN) __android_log_print(level >= GGML_LOG_LEVEL_ERROR ? ANDROID_LOG_ERROR : ANDROID_LOG_WARN, TAG, "%s", text);
 }
 
+// The model as one stretch of a file: the whole of a model file, or the uncompressed asset inside the add-on's
+// APK, read in place so the phone keeps no second copy of it (R44).
+struct stretch {
+    FILE *f;
+    long long left;
+};
+
+static size_t stretch_read(void *ctx, void *output, size_t size) {
+    struct stretch *s = ctx;
+    if (s->left <= 0) return 0;
+    if ((long long) size > s->left) size = (size_t) s->left;
+    size_t n = fread(output, 1, size, s->f);
+    s->left -= (long long) n;
+    return n;
+}
+
+static bool stretch_eof(void *ctx) {
+    struct stretch *s = ctx;
+    return s->left <= 0 || feof(s->f);
+}
+
+static void stretch_close(void *ctx) {
+    (void) ctx;
+}
+
 JNIEXPORT jlong JNICALL
-Java_dev_shebang_devboard_voice_Whisper_nativeInit(JNIEnv *env, jclass cls, jstring path, jstring libDir, jboolean flashAttn) {
+Java_dev_shebang_devboard_voice_Whisper_nativeInit(JNIEnv *env, jclass cls, jstring path, jlong offset, jlong length, jstring libDir,
+                                                   jboolean flashAttn) {
     whisper_log_set(log_to_logcat, NULL);
 #ifdef VOICE_BACKEND_DL
     // Phones: load the best of ggml's CPU variants this CPU supports, from the app's native library folder.
@@ -34,8 +62,21 @@ Java_dev_shebang_devboard_voice_Whisper_nativeInit(JNIEnv *env, jclass cls, jstr
     struct whisper_context_params cp = whisper_context_default_params();
     cp.use_gpu = false;
     cp.flash_attn = flashAttn;
-    struct whisper_context *ctx = whisper_init_from_file_with_params(p, cp);
+    struct whisper_context *ctx = NULL;
+    FILE *f = fopen(p, "rb");
     (*env)->ReleaseStringUTFChars(env, path, p);
+    if (f != NULL && fseeko(f, (off_t) offset, SEEK_SET) == 0) {
+        struct stretch s = { f, length };
+        if (length < 0) {
+            // The rest of the file.
+            fseeko(f, 0, SEEK_END);
+            s.left = (long long) ftello(f) - offset;
+            fseeko(f, (off_t) offset, SEEK_SET);
+        }
+        struct whisper_model_loader loader = { &s, stretch_read, stretch_eof, stretch_close };
+        ctx = whisper_init_with_params(&loader, cp);
+    }
+    if (f != NULL) fclose(f);
     if (ctx == NULL) __android_log_print(ANDROID_LOG_ERROR, TAG, "could not load the model");
     return (jlong) (intptr_t) ctx;
 }
