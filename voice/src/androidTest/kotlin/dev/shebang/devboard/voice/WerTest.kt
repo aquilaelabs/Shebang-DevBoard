@@ -25,7 +25,7 @@ class WerTest {
         val refs = File(dir, "refs.tsv").readLines().filter { it.isNotBlank() }.map { it.substringBefore('\t') to it.substringAfter('\t') }
             .take(args.getString("limit")?.toInt() ?: Int.MAX_VALUE)
         val name = args.getString("model")
-        val path = name?.let { File(target.filesDir, it).path } ?: Models.file(target).path
+        val path = name?.let { Models.Source(File(target.filesDir, it).path, 0L, -1L) } ?: Models.source(target)
         val pad = args.getString("pad")?.toInt() ?: -1
         val w = Whisper.load(path, target.applicationInfo.nativeLibraryDir, flashAttn = true)!!
         var errors = 0

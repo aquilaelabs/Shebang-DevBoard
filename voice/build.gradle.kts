@@ -44,7 +44,7 @@ android {
         }
     }
 
-    // The model is read through a file copy; storing it uncompressed keeps the copy a plain stream.
+    // The model is read in place inside the APK (Models.source), which needs it stored uncompressed.
     androidResources { noCompress += "bin" }
 
     // The engine's CPU variants are found by listing the native library folder, so the libraries are unpacked
@@ -55,7 +55,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 and resource shrinking (R44); the default rules keep the JNI methods' names (Whisper's natives).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
 

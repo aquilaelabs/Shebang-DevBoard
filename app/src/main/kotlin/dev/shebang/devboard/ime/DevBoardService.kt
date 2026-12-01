@@ -659,8 +659,15 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         // The field moved the cursor or changed its text: nothing read before holds.
         reads.forget()
+        // Hidden (a hardware keyboard, or the app moved the cursor with the keyboard down): only where the cursor
+        // is matters, for when the keyboard comes back. Reading the field and asking for caps mode is not (R45).
+        if (!isInputViewShown) {
+            text.selectionMovedWhileHidden(newSelStart, newSelEnd)
+            return
+        }
         text.onSelectionChanged(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        text.refreshLetterPrior()
+        // The keyboard's own edits refreshed the letter odds already (afterEdit); their reports need not again.
+        if (!text.lastReportWasOwn) text.refreshLetterPrior()
         // Mid-word the caps mode cannot change; asking the editor (an IPC) is only worth it at a boundary.
         if (!text.isComposing) updateAutoCaps()
     }
@@ -1398,6 +1405,8 @@ class DevBoardService : InputMethodService(), KeyboardView.Listener, TerminalBar
     /** The dictionary and word model are loaded, so suggestions and autocorrect can run. */
     internal val languageReadyForTest: Boolean get() = bundle != null
     internal val keysForTest: List<Key> get() = geometry?.keys.orEmpty()
+    /** The word a glide would replace now, if any. */
+    internal val targetForTest: String? get() = text.targetText
     internal val enterKindForTest: EnterKind? get() = keyboard?.enterKind
     internal val keyboardForTest: KeyboardView? get() = keyboard
 

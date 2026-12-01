@@ -91,10 +91,11 @@ class ClipboardChip(private val context: Context) {
         val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
         if (text.isNullOrBlank()) return null
         val sensitive = isSensitive(desc)
-        val oneLine = text.replace(Regex("\\s+"), " ").trim()
+        // Only the start is shown: a long copy is not rewritten whole for it (R45).
+        val oneLine = text.take(PREVIEW_CHARS * 4).replace(Regex("\\s+"), " ").trim()
         val preview = when {
             sensitive || masked -> "•".repeat(6)
-            oneLine.length > PREVIEW_CHARS -> oneLine.take(PREVIEW_CHARS - 1) + "…"
+            oneLine.length > PREVIEW_CHARS || text.length > PREVIEW_CHARS * 4 -> oneLine.take(PREVIEW_CHARS - 1) + "…"
             else -> oneLine
         }
         return Offer(text, preview, stamp)

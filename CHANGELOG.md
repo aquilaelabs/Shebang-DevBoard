@@ -4,76 +4,83 @@
 
 ### Changed
 
-- Settings → About's source link, the Voice download link and the privacy policy point to GitHub again, where the project is back from forge.nuffle.me (c700b42)
+- Settings → About's source link, the Voice download link and the privacy policy point to GitHub again, where the project is back from forge.nuffle.me (f6a15d3)
+- The keyboard starts sooner and uses less memory: its word statistics load in one pass, and an index only the tests used is no longer built at every start (6aa1ad6)
+- Typing never waits for learned words to be saved, and the keyboard does no work while it is hidden; the paste chip reads only the start of a long copy (6aa1ad6)
+- Shebang Voice reads its speech model straight from the app instead of keeping a second 57 MB copy in its storage, and both apps' downloads are smaller (6aa1ad6)
+
+### Fixed
+
+- After tapping into a word to redo it and then tapping somewhere else, the next glide goes where you tapped instead of jumping back to replace that word; this happened in browsers and web apps that restart the keyboard as you tap (6aa1ad6)
 
 ## 0.6.8: 2026-11-24
 
 ### Changed
 
-- The emoji panel has Enter in its bottom-right corner too, like the clipboard panel and the keys (e42823d)
-- The emoji and clipboard panels' bottom-row keys look and press like the keyboard's keys (8b548cf)
-- Typing waits less on apps that are slow to answer the keyboard: the text around the cursor is read only when a correction is in sight, not at every letter (06097fe)
+- The emoji panel has Enter in its bottom-right corner too, like the clipboard panel and the keys (dd2cb92)
+- The emoji and clipboard panels' bottom-row keys look and press like the keyboard's keys (fd4e7c1)
+- Typing waits less on apps that are slow to answer the keyboard: the text around the cursor is read only when a correction is in sight, not at every letter (a88b587)
 
 ### Fixed
 
-- A word glided after a full stop now joins back into the address when you switch to the symbols for its @ (it stayed "Name. Surname@"), and switching to the symbols or emoji right after a sentence typed without its space ("soon.Love") splits it into two sentences again; web terminals no longer offer remembered addresses (1e42402)
-- Typing a word offers the commonest words: after "t" the strip suggests "the" and "to" rather than "take" and "talk", after "co" "could" and "come" (f5b2ba8)
-- Ordinals stay as typed: "2nd", "3rd" and "4th" are no longer corrected to "2and", "3red" and "4the" (fbad307)
-- A word glided right after the strip suggested next words keeps its alternatives on the strip, so it can still be swapped (5e4026c)
-- Backspace undoes the last autocorrect only where it happened: after you move the cursor elsewhere it no longer changes an earlier word (c93140b)
-- In a web terminal, gliding with the cursor inside a word adds a word instead of replacing the one already sent (c513987)
-- Deleting words by swiping from backspace or holding it works right after a word typed straight onto a full stop, and in a field you have just moved to (3a3a76e, dee9d07)
-- Tidy dictation keeps apologies: "I'm sorry, I can't make it." is no longer cut to "I can't make it." (4fcf061)
-- Tapping the dictation status line ("Listening — tap the mic to stop") no longer writes it into your text (88a2636)
-- When the phone's storage is full the keyboard no longer crashes as it hides; what it learned is saved once there is room (378cc77)
-- Deleting typed words no longer counts the glided word before them as a deleted glide in the diagnostics export (0fda3fe)
-- Words with accents, such as café, cliché and Bogotá, can be glided (9891593)
-- The setup and settings screens stop checking the keyboard's status once you leave them (ff11f0e)
-- A second finger during a cursor drag along the space bar no longer types a space (205ea3b)
-- With shift on, letter keys show their capital accent as the hint (Á on A), and ß shifts to ẞ (1ecb127)
-- The settings app no longer asks Google Play services for an emoji font (0dfc6a3)
-- Shebang Voice carries the licence notices of the speech engine and model it ships (1bfd018)
-- Long-pressing the full stop shows all its symbols, in two rows, so @, #, $, %, &, * and / can be chosen; they ran off the screen (400dd0a)
-- Words dictated just before you moved to another field or app no longer arrive there after you have moved (fa8a91a)
-- Shebang Voice no longer crashes when the keyboard hides while it is listening, and says so when its speech model cannot be loaded instead of crashing (fa8a91a)
-- In apps that refresh their text box as you type, caps lock and a held Ctrl or Alt stay on, and a key you are already pressing is not lost (5418433)
+- A word glided after a full stop now joins back into the address when you switch to the symbols for its @ (it stayed "Name. Surname@"), and switching to the symbols or emoji right after a sentence typed without its space ("soon.Love") splits it into two sentences again; web terminals no longer offer remembered addresses (1e9cbed)
+- Typing a word offers the commonest words: after "t" the strip suggests "the" and "to" rather than "take" and "talk", after "co" "could" and "come" (79dbbd7)
+- Ordinals stay as typed: "2nd", "3rd" and "4th" are no longer corrected to "2and", "3red" and "4the" (c4e2270)
+- A word glided right after the strip suggested next words keeps its alternatives on the strip, so it can still be swapped (b8d2479)
+- Backspace undoes the last autocorrect only where it happened: after you move the cursor elsewhere it no longer changes an earlier word (80ac3ad)
+- In a web terminal, gliding with the cursor inside a word adds a word instead of replacing the one already sent (de26062)
+- Deleting words by swiping from backspace or holding it works right after a word typed straight onto a full stop, and in a field you have just moved to (88efb48, 374de45)
+- Tidy dictation keeps apologies: "I'm sorry, I can't make it." is no longer cut to "I can't make it." (ea763be)
+- Tapping the dictation status line ("Listening — tap the mic to stop") no longer writes it into your text (7cb94b6)
+- When the phone's storage is full the keyboard no longer crashes as it hides; what it learned is saved once there is room (b53829d)
+- Deleting typed words no longer counts the glided word before them as a deleted glide in the diagnostics export (a03700e)
+- Words with accents, such as café, cliché and Bogotá, can be glided (98c44f8)
+- The setup and settings screens stop checking the keyboard's status once you leave them (1c850b0)
+- A second finger during a cursor drag along the space bar no longer types a space (72d36ce)
+- With shift on, letter keys show their capital accent as the hint (Á on A), and ß shifts to ẞ (390978b)
+- The settings app no longer asks Google Play services for an emoji font (1477668)
+- Shebang Voice carries the licence notices of the speech engine and model it ships (b72ddc3)
+- Long-pressing the full stop shows all its symbols, in two rows, so @, #, $, %, &, * and / can be chosen; they ran off the screen (564fd85)
+- Words dictated just before you moved to another field or app no longer arrive there after you have moved (97cdd8c)
+- Shebang Voice no longer crashes when the keyboard hides while it is listening, and says so when its speech model cannot be loaded instead of crashing (97cdd8c)
+- In apps that refresh their text box as you type, caps lock and a held Ctrl or Alt stay on, and a key you are already pressing is not lost (5b2e5a6)
 
 ### Security
 
-- On Android 8 to 12, copies a password manager marks as sensitive are no longer kept in the clipboard history or shown on the paste chip; they were kept for 24 hours, or until removed if pinned, so remove any you pinned (06573a2)
-- The keyboard uses Shebang Voice only when it is signed with the same key as the keyboard; any app installed under Voice's name could otherwise have typed into your fields (fa8a91a)
+- On Android 8 to 12, copies a password manager marks as sensitive are no longer kept in the clipboard history or shown on the paste chip; they were kept for 24 hours, or until removed if pinned, so remove any you pinned (6e4d82f)
+- The keyboard uses Shebang Voice only when it is signed with the same key as the keyboard; any app installed under Voice's name could otherwise have typed into your fields (97cdd8c)
 
 ## 0.6.7: 2026-11-23
 
 ### Changed
 
-- The clipboard panel has an Enter key in its bottom-right corner, as on the keyboard, so you can paste and send without going back to the keys (fdaf9eb)
+- The clipboard panel has an Enter key in its bottom-right corner, as on the keyboard, so you can paste and send without going back to the keys (87af704)
 
 ### Fixed
 
-- Typing or gliding "os" writes OS, as the computer pack has it, instead of Os (ae2c738)
-- Typing an email address in an ordinary text field keeps it whole: no space after its full stop, even when you switch to the symbols for the @, and your remembered addresses are offered as you type it (9fb6e1b)
+- Typing or gliding "os" writes OS, as the computer pack has it, instead of Os (b362967)
+- Typing an email address in an ordinary text field keeps it whole: no space after its full stop, even when you switch to the symbols for the @, and your remembered addresses are offered as you type it (995b669)
 
 ## 0.6.6: 2026-10-21
 
 ### Changed
 
-- Settings → About's source link, the Voice download link and the privacy policy now point to the project's new home, forge.nuffle.me/aquilae-dev/Shebang-DevBoard. (e691508)
+- Settings → About's source link, the Voice download link and the privacy policy now point to the project's new home, forge.nuffle.me/aquilae-dev/Shebang-DevBoard. (46a3dc7)
 
 ### Fixed
 
-- Fast typing keeps up: after each space the keyboard no longer does slow work that held up the next word, and each tap asks the app for its text fewer times, which matters most in apps that are busy while you type. (5cc4980, b25cfb5)
+- Fast typing keeps up: after each space the keyboard no longer does slow work that held up the next word, and each tap asks the app for its text fewer times, which matters most in apps that are busy while you type. (1a3f778, b1d63c5)
 
 ## 0.6.5: 2026-10-21
 
 ### Added
 
-- After backspace removes a glided word, the strip offers the other words that stroke could have been; tap one to put it in its place (e4865cc)
+- After backspace removes a glided word, the strip offers the other words that stroke could have been; tap one to put it in its place (7c27b77)
 
 ### Fixed
 
-- Tapping one word after another to redo it no longer misses the second tap, and the strip shows the tapped word sooner in busy apps. (56ca683)
-- The paste chip comes back when a bracket or quote pair is put down in code mode, even after typing, so a copied text can go straight inside (fa83cab)
+- Tapping one word after another to redo it no longer misses the second tap, and the strip shows the tapped word sooner in busy apps. (8459c07)
+- The paste chip comes back when a bracket or quote pair is put down in code mode, even after typing, so a copied text can go straight inside (28b8077)
 
 ## 0.6.4: 2026-10-16
 

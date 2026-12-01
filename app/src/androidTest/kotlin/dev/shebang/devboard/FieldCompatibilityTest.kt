@@ -294,6 +294,62 @@ class FieldCompatibilityTest {
         assertEquals("ls\n", state().optString("keys"))
     }
 
+    // ---- A word pointed at, then left (B57) -------------------------------------------------------------
+
+    @Test
+    fun aWordLeftForTheEndIsNotReplacedByTheNextGlideInAnEditText() = leaveTheTargetThenGlide(FieldTestActivity.MULTILINE)
+
+    @Test
+    fun aWordLeftForTheEndIsNotReplacedByTheNextGlideInCompose() = leaveTheTargetThenGlide(FieldTestActivity.COMPOSE_PLAIN)
+
+    @Test
+    fun aWordLeftForTheEndIsNotReplacedByTheNextGlideInAWebTextarea() = leaveTheTargetThenGlide(FieldTestActivity.WEB_TEXTAREA)
+
+    /**
+     * The owner's report: a word tapped into is underlined as the target; a tap at the end of the text must let
+     * it go, so the next glide goes in at the end instead of jumping back to replace it: a slow and a quick tap
+     * away, and a tap after which the app restarts input on the same field.
+     */
+    private fun leaveTheTargetThenGlide(kind: String) {
+        open(kind, needsLanguage = true)
+        type("one two three four ")
+        assertText("one two three four ")
+        for ((pause, restart) in listOf(1_500L to false, 150L to false, 1_500L to true)) {
+            val start = currentText()
+            // A person's tap comes a while after their last key: one within OWN_EDIT_MS of the keyboard's own edit
+            // is taken for that edit's report.
+            SystemClock.sleep(1_000)
+            moveCursorInApp(start.indexOf("two") + 1)
+            val targeted = waitFor(3_000) { targetNow() == "two" }
+            var shown = false
+            instrumentation.runOnMainSync { shown = service().inputShownForTest }
+            assertTrue("'two' is the target in $kind (target ${targetNow()}, keyboard shown $shown, field ${state()})", targeted)
+            moveCursorInApp(start.length, restart)
+            SystemClock.sleep(pause)
+            stroke(*"hello".map { key(it)!!.let { k -> k.centerX to k.centerY } }.toTypedArray())
+            waitFor(4_000) { currentText().length > start.length }
+            val now = currentText()
+            assertTrue("after a ${pause} ms pause${if (restart) " and a restarted input" else ""} the glide went in at the end in $kind: '$now'", now.startsWith(start) && now.length > start.length)
+            type(" ")
+        }
+    }
+
+    private fun targetNow(): String? {
+        var t: String? = null
+        instrumentation.runOnMainSync { t = service().targetForTest }
+        return t
+    }
+
+    /** The app moves its cursor to [at], as a tap on its text does. */
+    private fun moveCursorInApp(at: Int, restartInput: Boolean = false) {
+        context.sendBroadcast(
+            android.content.Intent(FieldTestActivity.ACTION_CURSOR).setPackage(context.packageName)
+                .putExtra(FieldTestActivity.EXTRA_CURSOR, at).putExtra(FieldTestActivity.EXTRA_RESTART, restartInput),
+        )
+        instrumentation.waitForIdleSync()
+        SystemClock.sleep(300)
+    }
+
     // ---- Helpers ----------------------------------------------------------------------------------
 
     private fun fieldIntent() = Intent(context, FieldTestActivity::class.java)

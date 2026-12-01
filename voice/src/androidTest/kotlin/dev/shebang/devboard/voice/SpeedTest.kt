@@ -32,10 +32,10 @@ class SpeedTest {
         val want = listOf("and so my fellow americans", "ask not", "what your country can do for you ask what you can do for your country")
         fun norm(s: String) = s.lowercase().replace(Regex("[^a-z ]"), " ").trim().replace(Regex(" +"), " ")
         // -e model NAME: a model file in the add-on's files instead of the shipped one.
-        val path = InstrumentationRegistry.getArguments().getString("model")?.let { java.io.File(target.filesDir, it).path } ?: Models.file(target).path
+        val path = InstrumentationRegistry.getArguments().getString("model")?.let { Models.Source(java.io.File(target.filesDir, it).path, 0L, -1L) } ?: Models.source(target)
         val lib = target.applicationInfo.nativeLibraryDir
         val flashes = if (InstrumentationRegistry.getArguments().getString("flash") != null) listOf(true) else listOf(false, true)
-        Log.i("ShebangVoice", "SPEED model ${path.substringAfterLast('/')}")
+        Log.i("ShebangVoice", "SPEED model ${path.path.substringAfterLast('/')}")
         for (flash in flashes) {
             val w = Whisper.load(path, lib, flash)!!
             w.transcribe(pieces[1]) // warm up

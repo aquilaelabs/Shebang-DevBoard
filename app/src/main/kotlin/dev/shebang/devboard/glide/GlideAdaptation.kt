@@ -96,19 +96,30 @@ class GlideAdaptation(
         version++
     }
 
-    @Synchronized
+    /**
+     * Writes what was learned if it changed. The copy is taken under the lock and written after it, so a glide
+     * starting meanwhile (which reads the offsets) does not wait for the disk (R45).
+     */
     fun save() {
-        val f = file ?: return
-        if (!dirty) return
-        val cur = state()
-        val s = Stored(
-            offU = cur.offU, offV = cur.offV, n = cur.n, gU = gU, gV = gV, gN = gN,
-            glides = glides, corrections = corrections, budgetDay = budgetDay, budgetUsed = budgetUsed,
-            snapshots = snapshots.toList(),
-        )
-        // Kept unsaved when the write failed, to try again at the next save.
-        if (JsonFile(f).write(Stored.serializer(), json, s)) dirty = false
+        synchronized(writing) {
+            val f = file ?: return
+            val s = synchronized(this) {
+                if (!dirty) return
+                dirty = false
+                val cur = state()
+                Stored(
+                    offU = cur.offU, offV = cur.offV, n = cur.n, gU = gU, gV = gV, gN = gN,
+                    glides = glides, corrections = corrections, budgetDay = budgetDay, budgetUsed = budgetUsed,
+                    snapshots = snapshots.toList(),
+                )
+            }
+            // Kept unsaved when the write failed, to try again at the next save.
+            if (!JsonFile(f).write(Stored.serializer(), json, s)) synchronized(this) { dirty = true }
+        }
     }
+
+    /** One save at a time, so an older copy never lands after a newer one. */
+    private val writing = Any()
 
     private fun state() = State(offU.toList(), offV.toList(), n.toList(), gU, gV, gN)
 

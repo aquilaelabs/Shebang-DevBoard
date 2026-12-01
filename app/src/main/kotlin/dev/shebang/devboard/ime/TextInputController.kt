@@ -493,6 +493,10 @@ class TextInputController(
         glideRun = emptyList()
         joinOffer = null
         lastGlide = null
+        // An app that restarts input on the same field (as some do when the user taps) keeps the underline the
+        // keyboard put on a targeted word: it goes with the target, or the next glide or letter would land in
+        // it, far from the cursor (B57).
+        if (target?.underlined == true) connection()?.finishComposingText()
         target = null
         glides.forgetRecent()
         glides.finish()
@@ -517,6 +521,7 @@ class TextInputController(
     fun onSelectionChanged(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         selStart = newSelStart
         selEnd = newSelEnd
+        lastReportWasOwn = clock() - lastOwnEdit < OWN_EDIT_MS
         if (deleteAnchor >= 0) return
         // The app changed the text under the predictions (cleared it after sending, a hardware keyboard typed,
         // text was selected): they no longer follow from it, and the bar comes back. Checked against the text,
@@ -555,6 +560,26 @@ class TextInputController(
         // The last glide is not settled yet: the user may be pointing at it to redo it.
         findTarget(newSelStart, newSelEnd)
     }
+
+    /**
+     * The cursor moved while the keyboard was hidden: where it is now, and nothing pointed at before still
+     * stands. Nothing is read from the field.
+     */
+    fun selectionMovedWhileHidden(newSelStart: Int, newSelEnd: Int) {
+        selStart = newSelStart
+        selEnd = newSelEnd
+        lastAutocorrect = null
+        lastActionWasSpace = false
+        spaceAfterPunctuation = false
+        dropTarget()
+    }
+
+    /**
+     * Whether the last selection report came right after one of the keyboard's own edits, whose housekeeping
+     * already worked out what follows from it (the letter odds, R45).
+     */
+    var lastReportWasOwn = false
+        private set
 
     private fun composingAtCursor(): Boolean {
         val ic = connection() ?: return false
@@ -2018,6 +2043,9 @@ class TextInputController(
                 return
             }
         }
+        // Nothing is being replaced, so no underline may stand anywhere: a field writes committed text in place of
+        // its composing region, wherever that is, and the glide would jump back to a word left underlined (B57).
+        if (!isComposing) ic.finishComposingText()
         val fresh = newWords(result, dictionary, capitalize, previousOf(ic.getTextBeforeCursor(CONTEXT_CHARS, 0) ?: ""), durationMs)
         // An address's domain glided after its @ is written in lowercase, not as a name ("gmail", not "Gmail").
         if (ic.getTextBeforeCursor(1, 0)?.firstOrNull() == '@' && afterAddressName(ic)) fresh.forEach { it.text = it.text.lowercase() }
